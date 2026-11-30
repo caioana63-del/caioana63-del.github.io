@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.caioana63_del.twa",
+        "sha256_cert_fingerprints": ["81:9B:6F:80:8B:CD:08:A5:24:45:B6:B3:6D:F9:BA:D2:5F:E6:55:7F:92:2A:EB:A8:7C:73:B0:0B:45:51:0E:F9"]
+      }
+    }]
