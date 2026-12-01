@@ -403,16 +403,45 @@ input:focus,textarea:focus,select:focus{
   padding:4px;
   font-weight:700;
 }
-.photo-actions{display:flex;gap:6px;margin-top:6px}
-.photo-actions button{
-  flex:1;
-  border:1px solid var(--border);
-  border-radius:8px;
+/* MENU DE FOTO (tirar foto / carregar da galeria) */
+.photo-sheet-backdrop{
+  position:fixed;
+  inset:0;
+  background:rgba(2,6,23,.5);
+  z-index:200;
+  display:flex;
+  align-items:flex-end;
+  justify-content:center;
+}
+.photo-sheet{
+  width:100%;
+  max-width:520px;
+  background:var(--surface);
+  border-radius:16px 16px 0 0;
+  padding:14px 14px calc(14px + var(--safe-bottom));
+  animation:sheet-up .18s ease-out;
+}
+@keyframes sheet-up{from{transform:translateY(30px);opacity:0}to{transform:translateY(0);opacity:1}}
+.photo-sheet h4{font-size:13px;color:var(--muted);text-align:center;margin-bottom:10px;font-weight:700}
+.photo-sheet button{
+  width:100%;
+  border:0;
+  border-radius:10px;
   background:var(--surface2);
   color:var(--text);
-  padding:7px 4px;
-  font-size:11px;
+  padding:14px;
+  font-size:16px;
   font-weight:700;
+  text-align:left;
+  margin-bottom:8px;
+  display:flex;
+  align-items:center;
+  gap:12px;
+}
+.photo-sheet button.cancel{background:transparent;color:var(--muted);text-align:center;justify-content:center;margin-bottom:0}
+@media(min-width:801px){
+  .photo-sheet-backdrop{align-items:center}
+  .photo-sheet{border-radius:16px;max-width:360px}
 }
 .desc-side{
   display:flex;
@@ -694,6 +723,7 @@ button:disabled{opacity:.55;cursor:wait}
     </form>
     <p id="authMessage" class="auth-message" role="status" aria-live="polite">Verificando conexão e sessão...</p>
     <div class="auth-footnote muted">O acesso é individual. Você pode se registrar pelo botão acima; o gerente libera a conta antes do primeiro uso.</div>
+    <p id="versaoLogin" class="muted" style="margin-top:14px;font-size:12px"></p>
     <details class="auth-setup">
       <summary>Primeira configuração do Supabase</summary>
       <ol>
@@ -729,6 +759,7 @@ button:disabled{opacity:.55;cursor:wait}
     <button class="menu" data-view="equipe" onclick="navigate('equipe')">👥 Equipe e Permissões</button>
     <button class="menu" data-view="config" onclick="navigate('config')">⚙️ Configurações</button>
     <button class="menu" onclick="sairConta()">Sair da conta</button>
+    <div id="versaoRodape" class="session-info" style="margin-top:12px;font-size:11px"></div>
   </div>
 </aside>
 <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="fecharMenu()"></div>
@@ -759,6 +790,10 @@ button:disabled{opacity:.55;cursor:wait}
 /* =========================================================
    BANCO DE DADOS LOCAL
    ========================================================= */
+/* Versão do app: aumente este número a cada index.html publicado no GitHub.
+   O APK não precisa ser gerado de novo; ele passa a mostrar a versão nova sozinho. */
+const APP_VERSAO = "1.2.0";
+const APP_DATA_VERSAO = "2026-12-01";
 const STORAGE_KEY = "auditpro_final_v3";
 const SUPABASE_URL = "https://tsafmxsvzlfdrkdcdafw.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_QcmpUukIcqDEHuydw3SPpg_BXktOYjq";
@@ -962,7 +997,9 @@ function bloquearConta(){
   const revelar=document.querySelector(".auth-password button");
   revelar.textContent="Mostrar";
   revelar.setAttribute("aria-pressed","false");
+  fecharMenuFoto();
   document.getElementById("photoInput").value="";
+  document.getElementById("cameraInput").value="";
   document.getElementById("backupInput").value="";
   document.getElementById("pdfShareInput").value="";
   document.getElementById("appContent").innerHTML="";
@@ -1215,7 +1252,7 @@ function toggleMenu(){
   const aberto = sidebar.classList.toggle("open");
   document.getElementById("sidebarBackdrop").classList.toggle("show",aberto);
 }
-document.addEventListener("keydown",e=>{ if(e.key==="Escape") fecharMenu(); });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ fecharMenu(); fecharMenuFoto(); } });
 window.addEventListener("resize",()=>{ if(window.innerWidth>800) fecharMenu(); });
 function setTitle(title){
   document.getElementById("pageTitle").textContent = title;
@@ -1705,19 +1742,15 @@ function renderBloco(bloco,index){
       <!-- QUADRADO ÚNICO DA FOTO AO LADO DA DESCRIÇÃO -->
       <div class="photo-desc-layout">
         <div>
-          <div class="single-photo-box" onclick="clicarQuadradoFoto('${bloco.id}','camera')">
+          <div class="single-photo-box" onclick="abrirMenuFoto('${bloco.id}')">
             ${
               bloco.foto
               ? `<img src="${bloco.foto}" alt="Foto">
                  <div class="change-tag">📷 Trocar foto</div>`
               : `<span style="font-size:28px">📷</span>
                  <b style="font-size:13px;margin-top:4px">Foto</b>
-                 <span style="font-size:10px;color:var(--muted)">Toque p/ abrir a câmera</span>`
+                 <span style="font-size:10px;color:var(--muted)">Toque para adicionar</span>`
             }
-          </div>
-          <div class="photo-actions">
-            <button type="button" onclick="clicarQuadradoFoto('${bloco.id}','camera')">📷 Câmera</button>
-            <button type="button" onclick="clicarQuadradoFoto('${bloco.id}','galeria')">🖼️ Galeria</button>
           </div>
           ${bloco.timestamp ? `<div class="photo-time">📅 ${esc(bloco.timestamp)}</div>` : ""}
         </div>
@@ -1802,6 +1835,34 @@ function cancelarVistoria(){
 /* =========================================================
    CLIQUE NO QUADRADO ÚNICO -> ABRE CÂMERA OU GALERIA + DATA/HORA
    ========================================================= */
+function abrirMenuFoto(id){
+  fecharMenuFoto();
+  const sheet=document.createElement("div");
+  sheet.className="photo-sheet-backdrop";
+  sheet.id="photoSheet";
+  sheet.innerHTML=`
+    <div class="photo-sheet" role="dialog" aria-label="Adicionar foto">
+      <h4>Adicionar foto</h4>
+      <button type="button" data-origem="camera">📷 <span>Tirar foto</span></button>
+      <button type="button" data-origem="galeria">🖼️ <span>Carregar da galeria</span></button>
+      <button type="button" class="cancel" data-origem="">Cancelar</button>
+    </div>`;
+  sheet.addEventListener("click",e=>{
+    const botao=e.target.closest("button");
+    if(botao){
+      const origem=botao.dataset.origem;
+      fecharMenuFoto();
+      if(origem) clicarQuadradoFoto(id,origem);
+      return;
+    }
+    if(e.target===sheet) fecharMenuFoto();
+  });
+  document.body.appendChild(sheet);
+}
+function fecharMenuFoto(){
+  const atual=document.getElementById("photoSheet");
+  if(atual) atual.remove();
+}
 function clicarQuadradoFoto(id,origem="camera"){
   fotoDestino = id;
   const input = document.getElementById(origem==="galeria" ? "photoInput" : "cameraInput");
@@ -2662,6 +2723,7 @@ function renderConfig(){
       <div class="card">
         <h3>Conta e sincronização</h3>
         <p class="muted">${esc(authState.user.email)} · ${ehGerente()?"Gerente":"Funcionário"}</p>
+        <p class="muted">Versão do app: <b>v${esc(APP_VERSAO)}</b> (${esc(APP_DATA_VERSAO)}) · ${esc(descreverPlataforma())}</p>
         <p class="muted">${syncMeta.pending?"Há alterações locais aguardando envio.":"Nenhuma alteração local pendente."} Sua conta tem uma cópia separada neste aparelho. Para entrar, é necessária conexão com a internet.</p>
         ${syncMeta.conflict?`<div class="sync-conflict"><b>Outra versão foi salva em outro aparelho.</b><p class="muted">Exporte seu backup local e só depois carregue a versão da nuvem. O app não sobrescreve uma versão diferente automaticamente.</p></div>`:""}
         <div class="actions"><button class="btn secondary" onclick="sincronizarAgora()">Tentar enviar agora</button><button class="btn secondary" onclick="usarVersaoNuvem()">Carregar versão da nuvem</button></div>
@@ -3533,9 +3595,28 @@ async function inicializarSupabase(){
     if(!authState.client) botao.onclick=(event)=>{event.preventDefault();botao.disabled=true;inicializarSupabase();};
   }
 }
+function descreverPlataforma(){
+  const d=infoDispositivo();
+  const ua=navigator.userAgent||"";
+  // O APK gerado pelo PWABuilder abre em tela cheia (standalone) no Android.
+  if(d.android && d.standalone) return "APK Android";
+  if(d.android) return "Android · navegador";
+  if(d.ios && d.standalone) return "iPhone · app da Tela de Início";
+  if(d.ios) return "iPhone · Safari";
+  if(d.standalone) return "App instalado";
+  return /Edg\//.test(ua) ? "Computador · Edge" : /Chrome\//.test(ua) ? "Computador · Chrome" : "Navegador";
+}
+function mostrarVersao(){
+  const texto=`Auditor Pró v${APP_VERSAO} (${APP_DATA_VERSAO}) · ${descreverPlataforma()}`;
+  const rodape=document.getElementById("versaoRodape");
+  const login=document.getElementById("versaoLogin");
+  if(rodape) rodape.textContent=texto;
+  if(login) login.textContent=texto;
+}
 window.addEventListener("online",()=>{if(authState.ready && syncMeta.pending) agendarSincronizacao();});
 window.addEventListener("offline",()=>{if(authState.ready) definirStatusSync("Sem conexão. Alterações ficam no aparelho.","pending");});
 applySettings();
+mostrarVersao();
 inicializarSupabase();
 iniciarPWA();
 </script>
