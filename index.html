@@ -1,0 +1,3452 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Auditor Pró</title>
+<meta name="description" content="Auditor Pró — vistorias fotográficas, checklists e laudos com data e hora, direto do celular.">
+<!-- ===== CONFIGURAÇÃO DE APP (PWA) — ANDROID E iOS ===== -->
+<meta name="application-name" content="Auditor Pró">
+<meta name="theme-color" id="metaThemeColor" content="#2563eb">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Auditor Pró">
+<meta name="format-detection" content="telephone=no">
+<!-- manifest.json e ícones: se existirem na mesma pasta são usados; se não, o app gera tudo sozinho -->
+<link rel="manifest" id="manifestLink" href="manifest.json">
+<link rel="apple-touch-icon" id="appleIconLink" sizes="180x180" href="apple-touch-icon.png">
+<link rel="icon" id="faviconLink" type="image/png" href="">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<script>
+/* =========================================================
+   INICIALIZAÇÃO PWA (roda cedo para não perder eventos)
+   ========================================================= */
+(function(){
+  window.__pwa = { prompt:null, instalado:false, icones:null, manifestInline:null };
+  window.addEventListener("beforeinstallprompt",function(e){
+    e.preventDefault();
+    window.__pwa.prompt = e;
+    document.dispatchEvent(new CustomEvent("pwa:atualizou"));
+  });
+  window.addEventListener("appinstalled",function(){
+    window.__pwa.prompt = null;
+    window.__pwa.instalado = true;
+    document.dispatchEvent(new CustomEvent("pwa:atualizou"));
+  });
+  function desenharIcone(t){
+    const c = document.createElement("canvas");
+    c.width = c.height = t;
+    const ctx = c.getContext("2d");
+    const g = ctx.createLinearGradient(0,0,t,t);
+    g.addColorStop(0,"#3b82f6");
+    g.addColorStop(1,"#1e3a8a");
+    ctx.fillStyle = g;
+    ctx.fillRect(0,0,t,t);
+    ctx.fillStyle = "rgba(255,255,255,.08)";
+    ctx.beginPath(); ctx.arc(t*.5,t*.5,t*.42,0,Math.PI*2); ctx.fill();
+    const s = t*.56, w = s*.82, cx = t/2, top = t/2 - s/2;
+    ctx.beginPath();
+    ctx.moveTo(cx - w/2, top + s*.12);
+    ctx.quadraticCurveTo(cx, top - s*.02, cx + w/2, top + s*.12);
+    ctx.lineTo(cx + w/2, top + s*.52);
+    ctx.quadraticCurveTo(cx + w/2, top + s*.85, cx, top + s);
+    ctx.quadraticCurveTo(cx - w/2, top + s*.85, cx - w/2, top + s*.52);
+    ctx.closePath();
+    ctx.shadowColor = "rgba(0,0,0,.25)"; ctx.shadowBlur = t*.04; ctx.shadowOffsetY = t*.02;
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    ctx.strokeStyle = "#2563eb";
+    ctx.lineWidth = s*.13;
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(cx - w*.26, top + s*.50);
+    ctx.lineTo(cx - w*.06, top + s*.68);
+    ctx.lineTo(cx + w*.30, top + s*.32);
+    ctx.stroke();
+    return c.toDataURL("image/png");
+  }
+  try{
+    const i180 = desenharIcone(180), i192 = desenharIcone(192), i512 = desenharIcone(512);
+    window.__pwa.icones = {i180,i192,i512};
+    const iconeApple = new Image();
+    iconeApple.onerror = ()=>{document.getElementById("appleIconLink").href=i180;};
+    iconeApple.src = "apple-touch-icon.png";
+    document.getElementById("faviconLink").href = i192;
+    window.__pwa.manifestInline = function(){
+      if(!/^https?:$/.test(location.protocol)) return null;
+      const pasta = location.origin + location.pathname.replace(/[^/]*$/,"");
+      const manifest = {
+        id: pasta,
+        name:"Auditor Pró — Vistorias e Laudos",
+        short_name:"Auditor Pró",
+        description:"Vistorias fotográficas, checklists e laudos com data e hora.",
+        lang:"pt-BR",
+        start_url: location.origin + location.pathname,
+        scope: pasta,
+        display:"standalone",
+        orientation:"portrait",
+        background_color:"#0f172a",
+        theme_color:"#2563eb",
+        icons:[
+          {src:i192,sizes:"192x192",type:"image/png",purpose:"any"},
+          {src:i512,sizes:"512x512",type:"image/png",purpose:"any"},
+          {src:i512,sizes:"512x512",type:"image/png",purpose:"maskable"}
+        ]
+      };
+      return "data:application/manifest+json,"+encodeURIComponent(JSON.stringify(manifest));
+    };
+  }catch(e){}
+})();
+</script>
+<style>
+:root{
+  --bg:#f1f5f9;
+  --surface:#ffffff;
+  --surface2:#f8fafc;
+  --primary:#2563eb;
+  --primary-dark:#1d4ed8;
+  --success:#16a34a;
+  --danger:#dc2626;
+  --warning:#d97706;
+  --text:#0f172a;
+  --muted:#64748b;
+  --border:#cbd5e1;
+  --font-size:16px;
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+}
+body.dark{
+  --bg:#020617;
+  --surface:#0f172a;
+  --surface2:#1e293b;
+  --text:#f1f5f9;
+  --muted:#94a3b8;
+  --border:#475569;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{font-size:var(--font-size);-webkit-text-size-adjust:100%}
+body{
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  font-family:"Segoe UI",Arial,sans-serif;
+  -webkit-tap-highlight-color:transparent;
+  overscroll-behavior-y:contain;
+}
+button,input,textarea,select{font:inherit}
+button{cursor:pointer;touch-action:manipulation}
+input,textarea,select{
+  width:100%;
+  padding:10px 12px;
+  border:1px solid var(--border);
+  border-radius:8px;
+  background:var(--surface);
+  color:var(--text);
+}
+textarea{resize:vertical;line-height:1.45}
+input:focus,textarea:focus,select:focus{
+  outline:2px solid #60a5fa;
+  border-color:var(--primary);
+}
+.hidden{display:none!important}
+/* ESTRUTURA GERAL */
+.app{min-height:100vh;display:flex}
+.sidebar{
+  width:250px;
+  flex-shrink:0;
+  background:#0f172a;
+  color:#fff;
+  padding:16px;
+  padding-top:calc(16px + var(--safe-top));
+  padding-bottom:calc(16px + var(--safe-bottom));
+  position:fixed;
+  inset:0 auto 0 0;
+  overflow-y:auto;
+  z-index:100;
+}
+.logo{font-size:22px;font-weight:800;margin-bottom:18px}
+.menu{
+  width:100%;
+  border:0;
+  background:transparent;
+  color:#cbd5e1;
+  padding:11px 12px;
+  border-radius:8px;
+  text-align:left;
+  margin:2px 0;
+}
+.menu:hover,.menu.active{background:#1e293b;color:#fff}
+.menu.active{background:var(--primary)}
+.menu.new{
+  background:var(--primary);
+  color:#fff;
+  font-weight:800;
+  margin-bottom:8px;
+  text-align:center;
+}
+.menu-title{
+  color:#64748b;
+  font-size:11px;
+  font-weight:800;
+  letter-spacing:1px;
+  margin:17px 8px 6px;
+}
+.sidebar-bottom{margin-top:18px;border-top:1px solid #334155;padding-top:8px}
+.sidebar-backdrop{
+  display:none;
+  position:fixed;
+  inset:0;
+  background:rgba(2,6,23,.45);
+  z-index:90;
+}
+.sidebar-backdrop.show{display:block}
+.main{flex:1;min-width:0;margin-left:250px}
+.topbar{
+  min-height:68px;
+  background:var(--surface);
+  border-bottom:1px solid var(--border);
+  padding:14px 22px;
+  padding-top:calc(14px + var(--safe-top));
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  position:sticky;
+  top:0;
+  z-index:30;
+}
+.topbar h1{font-size:20px}
+.mobile-menu{display:none}
+.workspace{width:100%;max-width:1050px;margin:auto;padding:22px;padding-bottom:calc(22px + var(--safe-bottom))}
+/* CONTAINER DO APP */
+.phone{
+  width:100%;
+  max-width:520px;
+  margin:0 auto;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:16px;
+  box-shadow:0 8px 32px rgba(0,0,0,.08);
+  overflow:hidden;
+}
+.phone.wide{max-width:900px}
+.header{
+  background:linear-gradient(135deg,var(--primary),var(--primary-dark));
+  color:#fff;
+  padding:22px;
+  text-align:center;
+}
+.header h1{font-size:22px;margin-bottom:6px}
+.content{padding:18px}
+/* COMPONENTES */
+.card{
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:16px;
+  margin-bottom:14px;
+  background:var(--surface);
+}
+.card h3{margin-bottom:9px}
+.muted{color:var(--muted);font-size:13px;line-height:1.5}
+.btn{
+  border:0;
+  border-radius:8px;
+  background:var(--primary);
+  color:#fff;
+  padding:11px 14px;
+  font-weight:700;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  text-decoration:none;
+}
+.btn:hover{background:var(--primary-dark)}
+.btn.secondary{
+  background:var(--surface2);
+  color:var(--text);
+  border:1px solid var(--border);
+}
+.btn.green{background:var(--success)}
+.btn.red{background:var(--danger)}
+.btn.full{width:100%;margin-top:10px}
+.btn.big{font-size:18px;padding:16px}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+.form-group{margin-bottom:14px}
+.form-group label{
+  display:block;
+  font-size:13px;
+  font-weight:700;
+  margin-bottom:6px;
+}
+.grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+  gap:14px;
+}
+.kpi{font-size:29px;font-weight:800;margin-top:6px}
+.badge{
+  display:inline-block;
+  padding:4px 9px;
+  border-radius:99px;
+  background:#dbeafe;
+  color:#1d4ed8;
+  font-size:12px;
+  font-weight:700;
+}
+.badge.ok{background:#dcfce7;color:#166534}
+.badge.warn{background:#fef3c7;color:#92400e}
+.list-row{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  padding:13px 0;
+  border-bottom:1px solid var(--border);
+  flex-wrap:wrap;
+}
+.trash{
+  width:38px;
+  height:38px;
+  flex-shrink:0;
+  border:1px solid var(--border);
+  border-radius:8px;
+  background:var(--surface2);
+  font-size:18px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+}
+/* TELA DE HUMOR (1 A 10) */
+.mood-screen{text-align:center}
+.mood-row{
+  display:grid;
+  grid-template-columns:repeat(5,1fr);
+  gap:10px;
+  margin:22px 0;
+}
+.mood-btn{
+  min-height:58px;
+  border-radius:12px;
+  border:3px solid transparent;
+  background:var(--surface2);
+  color:var(--text);
+  font-size:25px;
+}
+.mood-btn small{display:block;font-size:11px;font-weight:800;margin-top:2px}
+.mood-btn.selected{transform:scale(1.05)}
+/* ABAS DE PÁGINAS */
+.page-tabs{
+  display:flex;
+  gap:7px;
+  overflow-x:auto;
+  padding:4px 1px 12px;
+}
+.page-tab{
+  border:1px solid var(--border);
+  border-radius:8px;
+  background:var(--surface);
+  color:var(--text);
+  padding:8px 11px;
+  font-size:12px;
+  font-weight:700;
+  white-space:nowrap;
+}
+.page-tab.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+.record-head{display:flex;align-items:flex-end;gap:9px;margin-bottom:12px}
+.record-head>div{flex:1}
+/* QUADRADO ÚNICO DA FOTO + DESCRIÇÃO AO LADO */
+.photo-desc-layout{
+  display:grid;
+  grid-template-columns:135px 1fr;
+  gap:12px;
+  align-items:stretch;
+}
+.single-photo-box{
+  width:135px;
+  min-height:135px;
+  border:2px dashed var(--border);
+  border-radius:12px;
+  background:var(--surface2);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  padding:8px;
+  cursor:pointer;
+  position:relative;
+  overflow:hidden;
+  transition:.2s;
+}
+.single-photo-box:hover{
+  border-color:var(--primary);
+  background:#eff6ff;
+}
+.single-photo-box img{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  position:absolute;
+  inset:0;
+}
+.single-photo-box .change-tag{
+  position:absolute;
+  bottom:0;
+  left:0;
+  right:0;
+  background:rgba(15,23,42,.75);
+  color:#fff;
+  font-size:10px;
+  padding:4px;
+  font-weight:700;
+}
+.photo-actions{display:flex;gap:6px;margin-top:6px}
+.photo-actions button{
+  flex:1;
+  border:1px solid var(--border);
+  border-radius:8px;
+  background:var(--surface2);
+  color:var(--text);
+  padding:7px 4px;
+  font-size:11px;
+  font-weight:700;
+}
+.desc-side{
+  display:flex;
+  flex-direction:column;
+}
+.desc-side textarea{
+  flex:1;
+  min-height:95px;
+}
+.photo-time{font-size:11px;color:var(--muted);margin-top:6px}
+.description-history{margin-top:10px}
+.description-history-title{font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px}
+.description-history-list{display:flex;gap:6px;flex-wrap:wrap}
+.description-history-button{
+  max-width:100%;
+  display:flex;
+  flex-direction:column;
+  gap:3px;
+  border:1px solid var(--border);
+  border-radius:8px;
+  background:var(--surface2);
+  color:var(--text);
+  padding:7px 10px;
+  font-size:12px;
+  line-height:1.35;
+  text-align:left;
+  overflow-wrap:anywhere;
+}
+.description-history-button small{font-size:10px;color:var(--muted)}
+.description-history-button:hover{border-color:var(--primary);color:var(--primary)}
+.page-template-card{border-color:#93c5fd;background:var(--surface2)}
+.page-template-list{margin-top:8px;border-top:1px solid var(--border)}
+.page-template-row{
+  display:grid;
+  grid-template-columns:100px 1fr;
+  gap:8px;
+  padding:8px 0;
+  border-bottom:1px solid var(--border);
+  font-size:13px;
+}
+.page-template-row span{color:var(--muted)}
+/* RELATÓRIO */
+.report-photo-row{
+  display:grid;
+  grid-template-columns:150px 1fr;
+  gap:12px;
+  margin-top:12px;
+}
+.report-photo-row img{
+  width:150px;
+  height:130px;
+  object-fit:cover;
+  border-radius:8px;
+}
+.report-print-title{display:none}
+.report-record{border-top:1px solid var(--border);padding-top:12px;margin-top:12px}
+.report-record-heading{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.report-image{min-width:0}
+.report-share{
+  border-top:1px solid var(--border);
+  padding-top:16px;
+  margin-top:16px;
+}
+.correction-entry{border-top:1px solid var(--border);padding-top:14px;margin-top:14px}
+.correction-note{min-height:90px;margin-top:8px}
+.signature{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+  gap:12px;
+  margin-top:12px;
+}
+.report-actions{
+  display:flex;
+  justify-content:center;
+  gap:9px;
+  flex-wrap:wrap;
+  padding-top:20px;
+  margin-top:20px;
+  border-top:2px solid var(--border);
+}
+/* TELA DE INSTALAÇÃO */
+.install-status{
+  border-radius:14px;
+  padding:18px;
+  color:#fff;
+  margin-bottom:14px;
+  display:flex;
+  gap:14px;
+  align-items:flex-start;
+}
+.install-status .ico{font-size:34px;line-height:1}
+.install-status h2{font-size:19px;margin-bottom:4px}
+.install-status p{font-size:14px;line-height:1.5;opacity:.95}
+.install-status .btn{background:#fff;color:#1d4ed8;margin-top:12px}
+.install-status .btn:hover{background:#eff6ff}
+.steps{list-style:none;counter-reset:passo;margin-top:6px}
+.steps li{
+  counter-increment:passo;
+  display:flex;
+  gap:12px;
+  padding:10px 0;
+  border-bottom:1px solid var(--border);
+  line-height:1.5;
+  font-size:14px;
+}
+.steps li:last-child{border-bottom:0}
+.step-num{
+  width:28px;height:28px;flex-shrink:0;
+  border-radius:50%;
+  background:var(--primary);
+  color:#fff;
+  font-weight:800;
+  font-size:13px;
+  display:inline-flex;align-items:center;justify-content:center;
+}
+.step-num::before{content:counter(passo)}
+.steps b{font-weight:800}
+.file-row{
+  display:flex;justify-content:space-between;align-items:center;gap:10px;
+  padding:10px 0;border-bottom:1px solid var(--border);flex-wrap:wrap;
+}
+.file-row:last-child{border-bottom:0}
+.file-row code{
+  background:var(--surface2);border:1px solid var(--border);
+  padding:3px 8px;border-radius:6px;font-size:13px;
+}
+.qr-box{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.qr-box img{width:150px;height:150px;border-radius:10px;border:1px solid var(--border);background:#fff}
+.link-box{
+  flex:1;min-width:200px;
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:8px;padding:10px 12px;font-size:13px;word-break:break-all;
+}
+.tip{
+  background:#eff6ff;border-left:4px solid var(--primary);
+  padding:10px 12px;border-radius:8px;font-size:13px;line-height:1.5;margin-top:12px;color:#1e3a8a;
+}
+body.dark .tip{background:#1e293b;color:#bfdbfe}
+.auth-shell{min-height:100dvh;display:grid;place-items:center;padding:32px 20px;background:var(--surface)}
+.auth-content{width:100%;max-width:430px;padding-bottom:env(safe-area-inset-bottom,0px)}
+.auth-brand{display:flex;gap:12px;align-items:center;margin-bottom:38px;font-weight:800;font-size:32px;letter-spacing:-1px}
+.auth-brand svg{width:42px;height:48px;color:var(--primary);flex-shrink:0}
+.auth-content h1{font-size:24px;margin-bottom:8px;font-weight:700}
+.auth-content form{margin-top:24px}
+.auth-password{display:flex;gap:8px;align-items:center}
+.auth-password input{min-width:0}
+.auth-message{font-size:14px;line-height:1.5;margin-top:16px;color:var(--primary);white-space:pre-line}
+.auth-message.error{color:var(--danger)}
+.auth-footnote{margin-top:24px;padding-top:18px;border-top:1px solid var(--border)}
+.auth-setup{margin-top:24px;font-size:13px;line-height:1.6}
+.auth-setup summary{cursor:pointer;font-weight:700;color:var(--primary)}
+.auth-setup ol{padding-left:20px;margin:12px 0}
+.auth-setup li{margin-bottom:8px}
+.auth-setup input{margin-top:8px}
+.session-info{margin-bottom:12px;color:#cbd5e1;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.session-info strong{display:block;color:#fff;font-size:14px}
+.sync-line{font-size:12px;max-width:240px;text-align:right}
+.sync-line[data-state="error"]{color:var(--danger)}
+.sync-line[data-state="pending"]{color:var(--warning)}
+.team-form{padding:18px 0;border-top:1px solid var(--border)}
+.team-form .form-group{margin-bottom:0}
+.team-options{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:13px}
+.team-options label{display:flex;gap:6px;align-items:center}
+.team-options input{width:auto}
+.cloud-note{border-left:3px solid var(--primary);padding:8px 12px;font-size:13px;line-height:1.5;margin-bottom:16px}
+.sync-conflict{border-left:3px solid var(--warning);padding:12px 16px;background:var(--surface2);margin-bottom:16px}
+.manager-toolbar{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+.manager-record{padding:14px 0;border-top:1px solid var(--border)}
+button:disabled{opacity:.55;cursor:wait}
+@media(prefers-reduced-motion:no-preference){
+  .auth-content{animation:auth-enter .4s ease-out both}
+  .btn{transition:background-color .15s ease,transform .15s ease}
+  .btn:active:not(:disabled){transform:translateY(1px)}
+  @keyframes auth-enter{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+}
+@media(max-width:800px){
+  .sidebar{transform:translateX(-100%);transition:.2s}
+  .sidebar.open{transform:translateX(0)}
+  .main{margin-left:0}
+  .mobile-menu{display:inline-flex}
+  .workspace{padding:12px;padding-bottom:calc(12px + var(--safe-bottom))}
+  .topbar{padding:12px;padding-top:calc(12px + var(--safe-top))}
+  .topbar h1{font-size:17px}
+  .phone{border-radius:12px}
+  .photo-desc-layout{grid-template-columns:115px 1fr;gap:10px}
+  .single-photo-box{width:115px;min-height:120px}
+  .install-status{flex-direction:column}
+  .sync-line{max-width:140px;font-size:11px}
+}
+@page{size:A4 portrait;margin:12mm}
+@media print{
+  .sidebar,.sidebar-backdrop,.topbar,.no-print,.auth-shell{display:none!important}
+  .app{display:block!important}
+  .main{width:100%;margin:0}
+  .workspace{max-width:100%;padding:0}
+  .phone{width:100%;max-width:100%;border:0;border-radius:0;box-shadow:none;overflow:visible}
+  .content{padding:0!important}
+  .card{background:#fff!important;color:#111!important;border-color:#cbd5e1!important;border-radius:0;box-shadow:none;break-inside:avoid;page-break-inside:avoid}
+  .report-document>.card{padding:4mm;margin-bottom:4mm}
+  .report-print-title{display:block!important;margin:0 0 5mm;padding-bottom:3mm;border-bottom:2px solid #2563eb}
+  .report-print-title h1{font-size:18pt;margin-bottom:2mm}
+  .report-print-title p,.report-document p{font-size:9.5pt;line-height:1.4;overflow-wrap:anywhere}
+  .report-page-section{break-inside:auto!important;page-break-inside:auto!important;padding:2mm 0!important;border:0!important}
+  .report-page-section>h3{break-after:avoid-page;page-break-after:avoid}
+  .report-record{break-inside:avoid!important;page-break-inside:avoid!important;padding:4mm 0 1mm;margin:0}
+  .report-record-heading{break-after:avoid-page;page-break-after:avoid}
+  .report-photo-row{display:flex!important;align-items:flex-start;gap:5mm;break-inside:avoid!important;page-break-inside:avoid!important;margin-top:3mm}
+  .report-image{width:40mm;flex:0 0 40mm;break-inside:avoid!important;page-break-inside:avoid!important}
+  .report-photo-row img{display:block;width:40mm;height:34mm;max-width:100%;object-fit:contain;border-radius:0;break-inside:avoid!important;page-break-inside:avoid!important}
+  .report-photo-row>div:last-child{flex:1;min-width:0}
+  .report-meta,.signature{break-inside:avoid!important;page-break-inside:avoid!important}
+  .report-document .badge{border:1px solid #94a3b8;background:#f1f5f9!important;color:#111!important}
+  .correction-entry{break-inside:avoid!important;page-break-inside:avoid!important}
+  body{background:#fff!important;color:#000!important;font-size:10pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<section class="auth-shell" id="authScreen" aria-label="Acesso ao Auditor Pró">
+  <div class="auth-content">
+    <div class="auth-brand">
+      <svg viewBox="0 0 32 38" fill="none" aria-hidden="true"><path d="M16 2 29 7v11c0 9-6 14-13 18C9 32 3 27 3 18V7L16 2Z" stroke="currentColor" stroke-width="3"/><path d="m9 18 5 5 10-11" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Auditor Pró</span>
+    </div>
+    <h1 id="authTitle">Entre na sua conta</h1>
+    <p class="muted" id="authSubtitle">Suas vistorias, no seu acesso. A gerência acompanha toda a equipe.</p>
+    <form id="loginForm" onsubmit="entrarConta(event)">
+      <div class="form-group">
+        <label for="loginEmail">E-mail</label>
+        <input id="loginEmail" type="email" autocomplete="username" inputmode="email" required>
+      </div>
+      <div class="form-group">
+        <label for="loginPassword">Senha</label>
+        <div class="auth-password">
+          <input id="loginPassword" type="password" autocomplete="current-password" required>
+          <button class="btn secondary" type="button" onclick="alternarSenhaVisivel(this)" aria-pressed="false">Mostrar</button>
+        </div>
+      </div>
+      <button class="btn full" id="loginSubmit" type="submit" disabled>Conectando ao Supabase...</button>
+      <button class="btn secondary full" type="button" onclick="recuperarSenha()">Esqueci minha senha</button>
+    </form>
+    <form id="passwordForm" class="hidden" onsubmit="definirNovaSenha(event)">
+      <div class="form-group">
+        <label for="newPassword">Nova senha (no mínimo 8 caracteres)</label>
+        <input id="newPassword" type="password" autocomplete="new-password" minlength="8" required>
+      </div>
+      <div class="form-group">
+        <label for="confirmPassword">Repita a nova senha</label>
+        <input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" required>
+      </div>
+      <button class="btn full" id="passwordSubmit" type="submit">Salvar nova senha</button>
+      <button class="btn secondary full" type="button" onclick="sairConta()">Voltar ao acesso</button>
+    </form>
+    <p id="authMessage" class="auth-message" role="status" aria-live="polite">Verificando conexão e sessão...</p>
+    <div class="auth-footnote muted">O acesso é individual. Peça ao gerente a criação da sua conta e o preenchimento da sua matrícula.</div>
+    <details class="auth-setup">
+      <summary>Primeira configuração do Supabase</summary>
+      <ol>
+        <li>Antes da atualização, exporte o backup local e o conteúdo da tabela antiga <b>auditorias</b> no Supabase. O SQL mantém os registros antigos, mas fecha o acesso público a eles.</li>
+        <li>No painel Supabase, abra <b>Authentication → Users → Add user → Create new user</b>. Crie sua conta de gerente com e-mail e senha e confirme o e-mail pelo painel.</li>
+        <li>Informe abaixo o mesmo e-mail e baixe o SQL. Revise e execute o arquivo no <b>SQL Editor</b> do seu projeto, com sua conta de proprietário.</li>
+        <li>Em <b>Authentication → URL Configuration</b>, cadastre a URL definitiva do Netlify/GitHub em Site URL e a URL com <b>?auth=recovery</b> em Redirect URLs. Use apenas um endereço principal.</li>
+        <li>Entre no app. Crie as contas dos funcionários no painel Authentication. Depois preencha nome, matrícula e permissões em <b>Equipe e Permissões</b>. Não há criação de usuários por chave administrativa no navegador.</li>
+        <li>Desative cadastros públicos no Supabase Auth se apenas sua equipe deve criar acesso. Configure o envio de e-mails/SMTP para recuperação de senha.</li>
+      </ol>
+      <label for="setupManagerEmail">E-mail da primeira conta de gerente</label>
+      <input id="setupManagerEmail" type="email" autocomplete="off" required>
+      <button class="btn secondary full" type="button" onclick="baixarSQLSeguranca()">Baixar SQL de configuração</button>
+      <p class="muted" style="margin-top:10px">A chave publishable identifica o projeto e pode ficar no HTML. Senhas são validadas pelo Supabase Auth. Nunca coloque chaves secretas ou service_role neste arquivo.</p>
+    </details>
+  </div>
+</section>
+<div class="app hidden" id="appShell">
+<aside class="sidebar" id="sidebar">
+  <div class="logo">🛡️ Auditor Pró</div>
+  <button class="menu new" onclick="novaVistoria()">＋ NOVA VISTORIA</button>
+  <button class="menu active" data-view="painel" onclick="navigate('painel')">📊 Painel</button>
+  <button class="menu" data-view="agenda" onclick="navigate('agenda')">📅 Agenda</button>
+  <button class="menu" data-view="auditorias" onclick="navigate('auditorias')">📋 Auditorias Feitas</button>
+  <button class="menu" data-view="acoes" onclick="navigate('acoes')">🛠️ Ações Corretivas</button>
+  <div class="menu-title">GESTÃO</div>
+  <button class="menu" data-view="checklists" onclick="navigate('checklists')">📝 Checklists</button>
+  <button class="menu" data-view="locais" onclick="navigate('locais')">🏢 Locais / Setores</button>
+  <button class="menu" data-view="relatorios" onclick="navigate('relatorios')">📈 Relatórios</button>
+  <button class="menu hidden" id="managerMenu" data-view="gerencial" onclick="navigate('gerencial')">Vistorias da equipe</button>
+  <div class="sidebar-bottom">
+    <div id="sessionInfo" class="session-info"></div>
+    <button class="menu" data-view="equipe" onclick="navigate('equipe')">👥 Equipe e Permissões</button>
+    <button class="menu" data-view="config" onclick="navigate('config')">⚙️ Configurações</button>
+    <button class="menu" onclick="sairConta()">Sair da conta</button>
+  </div>
+</aside>
+<div class="sidebar-backdrop" id="sidebarBackdrop" onclick="fecharMenu()"></div>
+<main class="main">
+  <header class="topbar no-print">
+    <div style="display:flex;align-items:center;gap:10px">
+      <button class="btn secondary mobile-menu" onclick="toggleMenu()">☰</button>
+      <h1 id="pageTitle">Painel Geral</h1>
+    </div>
+    <span class="muted sync-line" id="syncStatus" role="status" aria-live="polite">Aguardando sincronização</span>
+  </header>
+  <div class="workspace">
+    <div class="phone" id="phone">
+      <div id="appContent"></div>
+    </div>
+  </div>
+</main>
+</div>
+<!-- INPUT ÚNICO: no celular abre automaticamente a escolha entre Câmera e Galeria -->
+<input type="file" id="photoInput" accept="image/*" class="hidden">
+<!-- INPUT DA CÂMERA: capture força a abertura da câmera no Android -->
+<input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden">
+<!-- INPUT PARA RESTAURAR BACKUP -->
+<input type="file" id="backupInput" accept="application/json,.json" class="hidden" onchange="importarDados(this)">
+<!-- Seleciona o PDF salvo para enviar pelo compartilhamento nativo do aparelho -->
+<input type="file" id="pdfShareInput" accept="application/pdf,.pdf" class="hidden" onchange="compartilharArquivoPDF(this)">
+<script>
+/* =========================================================
+   BANCO DE DADOS LOCAL
+   ========================================================= */
+const STORAGE_KEY = "auditpro_final_v3";
+const SUPABASE_URL = "https://tsafmxsvzlfdrkdcdafw.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_QcmpUukIcqDEHuydw3SPpg_BXktOYjq";
+const CLOUD_TABLE = "auditor_pro_workspaces";
+const PROFILE_TABLE = "auditor_pro_profiles";
+const PDF_BUCKET = "auditor-pro-laudos";
+const authState = {client:null,user:null,profile:null,ready:false,loading:false,recovery:false,epoch:0};
+let activeStorageKey = "";
+let syncMeta = {revision:0,exists:false,pending:false,conflict:false};
+let syncTimer = null;
+let syncPromise = null;
+let changeCounter = 0;
+let managerRows = [];
+let managerPage = 0;
+let managerProfiles = [];
+let relatorioExterno = null;
+const clonar = (obj)=> (typeof structuredClone==="function") ? structuredClone(obj) : JSON.parse(JSON.stringify(obj));
+const defaultDB = {
+  auditorias:[],
+  acoes:[],
+  agenda:[],
+  historicoDescricoes:[],
+  checklists:[
+    {id:"chk_foto",nome:"Vistoria fotográfica livre"},
+    {id:"chk_rotina",nome:"Inspeção de rotina e organização"}
+  ],
+  locais:[],
+  tipos:[],
+  descricoes:[],
+  equipe:[],
+  configuracoes:{
+    fonte:16,
+    escuro:false
+  }
+};
+function normalizarDB(saved){
+  const dados = saved && typeof saved==="object" && !Array.isArray(saved) ? saved : {};
+  const resultado = {...clonar(defaultDB),...dados,historicoDescricoes:[],descricoes:[]};
+  ["auditorias","acoes","agenda","checklists","locais","tipos","equipe"].forEach(campo=>{
+    resultado[campo] = Array.isArray(resultado[campo]) ? resultado[campo] : clonar(defaultDB[campo]);
+  });
+  resultado.configuracoes = {...defaultDB.configuracoes,...(dados.configuracoes || {})};
+  resultado.configuracoes.fonte = Math.max(14,Math.min(22,Number(resultado.configuracoes.fonte)||16));
+  const objetos=lista=>lista.filter(item=>item && typeof item==="object" && !Array.isArray(item));
+  const identificador=valor=>String(valor||"").replace(/[^a-zA-Z0-9_-]/g,"").slice(0,150);
+  resultado.auditorias=objetos(resultado.auditorias).map(a=>({
+    ...a,
+    id:identificador(a.id) || uid("aud"),
+    auditoriaAnteriorId:identificador(a.auditoriaAnteriorId),
+    paginas:objetos(Array.isArray(a.paginas)?a.paginas:[]).map(p=>({
+      ...p,
+      id:identificador(p.id) || uid("pag"),
+      titulo:String(p.titulo||""),
+      blocos:objetos(Array.isArray(p.blocos)?p.blocos:[]).map(b=>({
+        ...b,
+        id:identificador(b.id) || uid("reg"),
+        item:String(b.item||""),
+        desc:String(b.desc||""),
+        status:String(b.status||""),
+        foto:fotoSegura(b.foto),
+        historicoOrigemAuditoriaId:identificador(b.historicoOrigemAuditoriaId),
+        historicoOrigemPaginaId:identificador(b.historicoOrigemPaginaId),
+        historicoOrigemBlocoId:identificador(b.historicoOrigemBlocoId)
+      }))
+    }))
+  }));
+  resultado.acoes=objetos(resultado.acoes).map(a=>({...a,id:identificador(a.id)||uid("acao"),auditoriaId:identificador(a.auditoriaId)}));
+  resultado.agenda=objetos(resultado.agenda).map(a=>({...a,id:identificador(a.id)||uid("agenda")}));
+  resultado.checklists=objetos(resultado.checklists).map(c=>({...c,id:identificador(c.id)||uid("checklist")}));
+  return resultado;
+}
+function fotoSegura(valor){
+  const foto=String(valor||"");
+  return /^data:image\/(?:jpeg|png|webp|gif);base64,[a-zA-Z0-9+/=\s]+$/.test(foto)?foto:"";
+}
+function loadDB(chave){
+  try{return normalizarDB(JSON.parse(localStorage.getItem(chave)));}
+  catch(error){return clonar(defaultDB);}
+}
+let db = clonar(defaultDB);
+let humorSelecionado = 0;
+let dadosAuditoria = null;
+let paginaAtual = 0;
+let fotoDestino = null;
+let currentView = "painel";
+let pdfShareId = null;
+let pdfShareFile = null;
+const appContent = document.getElementById("appContent");
+function saveDB(){
+  if(!authState.ready || !authState.user || !activeStorageKey) return false;
+  try{
+    db.contaId = authState.user.id;
+    localStorage.setItem(activeStorageKey,JSON.stringify(db));
+    syncMeta.pending = true;
+    changeCounter++;
+    gravarSyncMeta();
+    agendarSincronizacao();
+    return true;
+  }catch(e){
+    alert("O armazenamento do navegador está cheio. Exclua testes antigos em Configurações.");
+    return false;
+  }
+}
+function ehGerente(){return !!(authState.ready && authState.profile && authState.profile.acesso==="gerente");}
+function gravarSyncMeta(){
+  if(activeStorageKey) localStorage.setItem(activeStorageKey+"_sync",JSON.stringify(syncMeta));
+}
+function aplicarPerfilAtual(){
+  const p = authState.profile;
+  if(!p) return;
+  db.contaId = p.id;
+  db.equipe = [{nome:p.nome,matricula:p.matricula,cargo:p.cargo,podeLaudo:p.pode_laudo,ativo:p.ativo}];
+}
+function definirStatusSync(texto,estado=""){ 
+  const el = document.getElementById("syncStatus");
+  if(el){el.textContent=texto;el.dataset.state=estado;}
+}
+function mensagemAuth(texto,erro=false){
+  const el = document.getElementById("authMessage");
+  el.textContent = texto;
+  el.classList.toggle("error",erro);
+}
+function erroLegivel(error){
+  if(error && error.code==="invalid_credentials") return "E-mail ou senha incorretos.";
+  if(error && error.code==="email_not_confirmed") return "Confirme seu e-mail antes de entrar.";
+  if(error && error.code==="over_request_rate_limit") return "Muitas tentativas. Aguarde um pouco e tente novamente.";
+  return error && error.message ? error.message : "Não foi possível concluir. Verifique a conexão e tente novamente.";
+}
+function mostrarAcesso(texto="",erro=false){
+  document.getElementById("appShell").classList.add("hidden");
+  document.getElementById("authScreen").classList.remove("hidden");
+  document.getElementById("loginForm").classList.toggle("hidden",authState.recovery);
+  document.getElementById("passwordForm").classList.toggle("hidden",!authState.recovery);
+  document.getElementById("authTitle").textContent = authState.recovery ? "Defina sua nova senha" : "Entre na sua conta";
+  mensagemAuth(texto,erro);
+}
+function bloquearConta(){
+  authState.epoch++;
+  authState.loading=false;
+  authState.ready=false;
+  authState.user=null;
+  authState.profile=null;
+  activeStorageKey="";
+  clearTimeout(syncTimer);
+  syncPromise=null;
+  db=clonar(defaultDB);
+  dadosAuditoria=null;
+  fotoDestino=null;
+  pdfShareFile=null;
+  pdfShareId=null;
+  syncMeta={revision:0,exists:false,pending:false,conflict:false};
+  relatorioExterno=null;
+  managerRows=[];
+  managerProfiles=[];
+  const senha=document.getElementById("loginPassword");
+  senha.value="";
+  senha.type="password";
+  const revelar=document.querySelector(".auth-password button");
+  revelar.textContent="Mostrar";
+  revelar.setAttribute("aria-pressed","false");
+  document.getElementById("photoInput").value="";
+  document.getElementById("backupInput").value="";
+  document.getElementById("pdfShareInput").value="";
+  document.getElementById("appContent").innerHTML="";
+  document.getElementById("sessionInfo").textContent="";
+  document.getElementById("managerMenu").classList.add("hidden");
+  mostrarAcesso();
+}
+function alternarSenhaVisivel(botao){
+  const input = document.getElementById("loginPassword");
+  const mostrar = input.type==="password";
+  input.type = mostrar ? "text" : "password";
+  botao.textContent = mostrar ? "Ocultar" : "Mostrar";
+  botao.setAttribute("aria-pressed",String(mostrar));
+}
+async function entrarConta(event){
+  event.preventDefault();
+  if(!authState.client || authState.loading) return;
+  const botao=document.getElementById("loginSubmit");
+  botao.disabled=true;
+  mensagemAuth("Validando acesso...");
+  try{
+    const {error}=await authState.client.auth.signInWithPassword({
+      email:document.getElementById("loginEmail").value.trim(),
+      password:document.getElementById("loginPassword").value
+    });
+    if(error) throw error;
+    document.getElementById("loginPassword").value="";
+    await carregarContaAutenticada();
+  }catch(error){mostrarAcesso(erroLegivel(error),true);}
+  finally{botao.disabled=false;}
+}
+async function recuperarSenha(){
+  if(!authState.client) return mensagemAuth("Aguarde a conexão com o Supabase.",true);
+  const campo=document.getElementById("loginEmail");
+  if(!campo.value.trim() || !campo.checkValidity()){campo.reportValidity();campo.focus();return;}
+  mensagemAuth("Solicitando e-mail de recuperação...");
+  try{
+    const {error}=await authState.client.auth.resetPasswordForEmail(campo.value.trim(),{
+      redirectTo:location.origin+location.pathname+"?auth=recovery"
+    });
+    if(error) throw error;
+    mensagemAuth("Se o e-mail estiver cadastrado, você receberá as instruções para trocar a senha. Confira também o spam.");
+  }catch(error){mensagemAuth(erroLegivel(error),true);}
+}
+async function definirNovaSenha(event){
+  event.preventDefault();
+  if(!authState.client){mensagemAuth("Sem conexão com o Supabase. Recarregue a página.",true);return;}
+  const senha=document.getElementById("newPassword").value;
+  if(senha!==document.getElementById("confirmPassword").value){mensagemAuth("As duas senhas precisam ser iguais.",true);return;}
+  const botao=document.getElementById("passwordSubmit");
+  botao.disabled=true;
+  try{
+    const {error}=await authState.client.auth.updateUser({password:senha});
+    if(error) throw error;
+    authState.recovery=false;
+    document.getElementById("passwordForm").reset();
+    history.replaceState(null,"",location.pathname);
+    await authState.client.auth.signOut({scope:"local"});
+    bloquearConta();
+    mostrarAcesso("Senha atualizada. Entre com a nova senha.");
+  }catch(error){mensagemAuth(erroLegivel(error),true);}
+  finally{botao.disabled=false;}
+}
+async function carregarContaAutenticada(){
+  if(authState.loading || authState.recovery) return;
+  authState.loading=true;
+  const epoch=++authState.epoch;
+  try{
+    const {data:identidade,error:erroIdentidade}=await authState.client.auth.getUser();
+    if(erroIdentidade || !identidade.user) throw new Error("Entre com seu e-mail e senha. É necessária internet para validar a sessão.");
+    const usuario=identidade.user;
+    const {data:perfil,error:erroPerfil}=await authState.client.from(PROFILE_TABLE).select("*").eq("id",usuario.id).single();
+    if(erroPerfil || !perfil) throw new Error("O perfil de acesso ainda não está disponível. Execute o SQL em Primeira configuração do Supabase e confira o cadastro do usuário.");
+    if(!perfil.ativo) throw new Error("Sua conta está desativada. Fale com o gerente.");
+    if(epoch!==authState.epoch) return;
+    authState.user=usuario;
+    authState.profile=perfil;
+    activeStorageKey="auditor_pro_user_"+usuario.id+"_v1";
+    db=loadDB(activeStorageKey);
+    try{syncMeta=JSON.parse(localStorage.getItem(activeStorageKey+"_sync")) || {};}
+    catch(error){syncMeta={};}
+    syncMeta={revision:0,exists:false,pending:false,conflict:false,...syncMeta};
+    const {data:remoto,error:erroDados}=await authState.client.from(CLOUD_TABLE).select("dados,revision,updated_at").eq("owner_id",usuario.id).maybeSingle();
+    if(erroDados) throw new Error("Não foi possível carregar seus dados. Confira a conexão e as tabelas/políticas do SQL de configuração.");
+    if(epoch!==authState.epoch) return;
+    if(remoto){
+      if(syncMeta.pending && Number(syncMeta.revision)!==Number(remoto.revision)){
+        syncMeta.conflict=true;
+      }else if(!syncMeta.pending){
+        db=normalizarDB(remoto.dados);
+        syncMeta.revision=Number(remoto.revision);
+        syncMeta.conflict=false;
+      }
+      syncMeta.exists=true;
+    }else{
+      if(syncMeta.exists && syncMeta.pending) syncMeta.conflict=true;
+      else{syncMeta.exists=false;syncMeta.revision=0;syncMeta.pending=true;}
+    }
+    aplicarPerfilAtual();
+    localStorage.setItem(activeStorageKey,JSON.stringify(db));
+    gravarSyncMeta();
+    authState.ready=true;
+    document.getElementById("authScreen").classList.add("hidden");
+    document.getElementById("appShell").classList.remove("hidden");
+    document.getElementById("managerMenu").classList.toggle("hidden",!ehGerente());
+    document.getElementById("sessionInfo").innerHTML=`<strong>${esc(perfil.nome || usuario.email)}</strong>${esc(usuario.email)}<br>${ehGerente()?"Gerente · acesso à equipe":"Funcionário · vistorias próprias"}`;
+    applySettings();
+    navigate("painel");
+    definirStatusSync(syncMeta.conflict?"Conflito: confira Configurações":syncMeta.pending?"Alterações pendentes":"Dados sincronizados",syncMeta.conflict?"error":syncMeta.pending?"pending":"");
+    if(syncMeta.pending && !syncMeta.conflict) agendarSincronizacao();
+  }catch(error){
+    if(epoch===authState.epoch){
+      bloquearConta();
+      mostrarAcesso(erroLegivel(error),true);
+    }
+  }finally{if(epoch===authState.epoch) authState.loading=false;}
+}
+function agendarSincronizacao(){
+  clearTimeout(syncTimer);
+  if(!authState.ready || syncMeta.conflict) return;
+  definirStatusSync(navigator.onLine?"Alterações aguardando envio":"Salvo neste aparelho. Sem conexão.","pending");
+  syncTimer=setTimeout(()=>sincronizarConta(),700);
+}
+async function sincronizarConta(){
+  if(syncPromise) return syncPromise;
+  if(!authState.ready || !syncMeta.pending || syncMeta.conflict) return false;
+  if(!navigator.onLine){definirStatusSync("Salvo neste aparelho. Sem conexão.","pending");return false;}
+  const usuario=authState.user.id;
+  const chave=activeStorageKey;
+  const epoch=authState.epoch;
+  const versaoLocal=changeCounter;
+  const dados=clonar(db);
+  const revision=Number(syncMeta.revision)||0;
+  const existe=syncMeta.exists;
+  definirStatusSync("Sincronizando...");
+  syncPromise=(async()=>{
+    try{
+      const query=existe
+        ? authState.client.from(CLOUD_TABLE).update({dados,revision:revision+1}).eq("owner_id",usuario).eq("revision",revision)
+        : authState.client.from(CLOUD_TABLE).insert({owner_id:usuario,dados,revision:1});
+      const {data,error}=await query.select("revision").maybeSingle();
+      if(epoch!==authState.epoch || activeStorageKey!==chave) return false;
+      if((!error && !data) || (error && error.code==="23505")){
+        syncMeta.conflict=true;
+        gravarSyncMeta();
+        definirStatusSync("Outra versão encontrada. Abra Configurações.","error");
+        return false;
+      }
+      if(error) throw error;
+      syncMeta.revision=Number(data.revision);
+      syncMeta.exists=true;
+      syncMeta.pending=versaoLocal!==changeCounter;
+      gravarSyncMeta();
+      definirStatusSync(syncMeta.pending?"Mais alterações aguardando envio":"Dados sincronizados",syncMeta.pending?"pending":"");
+      return true;
+    }catch(error){
+      if(epoch===authState.epoch) definirStatusSync("Envio pendente. Abra Configurações para tentar novamente.","error");
+      return false;
+    }finally{
+      if(epoch===authState.epoch){
+        syncPromise=null;
+        if(syncMeta.pending && !syncMeta.conflict && changeCounter!==versaoLocal) agendarSincronizacao();
+      }
+    }
+  })();
+  return syncPromise;
+}
+async function usarVersaoNuvem(){
+  if(!authState.ready) return;
+  if(!confirm("Substituir a cópia deste aparelho pela versão da nuvem? Exporte o backup local antes se houver alterações pendentes.")) return;
+  if(syncPromise) await syncPromise;
+  if(!authState.ready) return;
+  const epoch=authState.epoch;
+  const versaoLocal=changeCounter;
+  const {data,error}=await authState.client.from(CLOUD_TABLE).select("dados,revision").eq("owner_id",authState.user.id).single();
+  if(epoch!==authState.epoch) return;
+  if(error){alert("Não foi possível carregar a versão da nuvem.");return;}
+  if(versaoLocal!==changeCounter){alert("Os dados locais mudaram durante a consulta. Tente novamente antes de fazer novas alterações.");return;}
+  db=normalizarDB(data.dados);
+  aplicarPerfilAtual();
+  syncMeta={revision:Number(data.revision),exists:true,pending:false,conflict:false};
+  localStorage.setItem(activeStorageKey,JSON.stringify(db));
+  gravarSyncMeta();
+  definirStatusSync("Dados sincronizados");
+  applySettings();
+  renderConfig();
+}
+async function sairConta(){
+  if(!authState.client){authState.recovery=false;bloquearConta();return;}
+  if(dadosAuditoria && !confirm("Há uma vistoria em andamento. Sair e descartar o rascunho?")) return;
+  if(authState.ready && syncMeta.pending){
+    await sincronizarConta();
+    if(syncMeta.pending && !confirm("Ainda há alterações não enviadas. Elas ficarão neste aparelho, separadas por conta. Sair mesmo assim?")) return;
+  }
+  const chave=activeStorageKey;
+  const podeLimpar=!syncMeta.pending;
+  const {error}=await authState.client.auth.signOut({scope:"local"});
+  if(error){alert("Não foi possível encerrar a sessão. Tente novamente.");return;}
+  if(chave && podeLimpar){localStorage.removeItem(chave);localStorage.removeItem(chave+"_sync");}
+  authState.recovery=false;
+  bloquearConta();
+}
+function baixarSQLSeguranca(){
+  const campo=document.getElementById("setupManagerEmail");
+  if(!campo.value.trim() || !campo.checkValidity()){campo.reportValidity();campo.focus();return;}
+  const email=campo.value.trim().replace(/'/g,"''");
+  const sql=document.getElementById("setupSql").textContent.split("__GERENTE_EMAIL__").join(email);
+  baixarArquivo("auditor-pro-configuracao.sql",sql,"text/plain;charset=utf-8");
+}
+function exportarBaseLegada(){
+  if(!ehGerente()) return;
+  const base=localStorage.getItem(STORAGE_KEY);
+  if(!base){alert("Não há base local antiga neste navegador. Use o backup exportado antes da atualização.");return;}
+  baixarArquivo("auditor-pro-base-antiga.json",base,"application/json");
+}
+function uid(prefix="id"){
+  return prefix+"_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
+}
+function esc(value){
+  return String(value ?? "")
+    .replace(/&/g,"&amp;")
+    .replace(/</g,"&lt;")
+    .replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;")
+    .replace(/'/g,"&#039;");
+}
+function dataHora(valor=new Date()){
+  const data = valor instanceof Date ? valor : new Date(valor);
+  if(isNaN(data)) return "Não informada";
+  return data.toLocaleDateString("pt-BR")+" "+data.toLocaleTimeString("pt-BR");
+}
+function applySettings(){
+  document.documentElement.style.setProperty(
+    "--font-size",
+    (db.configuracoes.fonte || 16)+"px"
+  );
+  document.body.classList.toggle("dark",!!db.configuracoes.escuro);
+  const meta = document.getElementById("metaThemeColor");
+  if(meta) meta.setAttribute("content", db.configuracoes.escuro ? "#0f172a" : "#2563eb");
+}
+function fecharMenu(){
+  document.getElementById("sidebar").classList.remove("open");
+  document.getElementById("sidebarBackdrop").classList.remove("show");
+}
+function toggleMenu(){
+  const sidebar = document.getElementById("sidebar");
+  const aberto = sidebar.classList.toggle("open");
+  document.getElementById("sidebarBackdrop").classList.toggle("show",aberto);
+}
+document.addEventListener("keydown",e=>{ if(e.key==="Escape") fecharMenu(); });
+window.addEventListener("resize",()=>{ if(window.innerWidth>800) fecharMenu(); });
+function setTitle(title){
+  document.getElementById("pageTitle").textContent = title;
+  fecharMenu();
+  window.scrollTo(0,0);
+}
+function setWide(wide){
+  document.getElementById("phone").classList.toggle("wide",wide);
+}
+/* =========================================================
+   NAVEGAÇÃO DO MENU LATERAL
+   ========================================================= */
+function navigate(view){
+  if(!authState.ready){mostrarAcesso();return;}
+  if(view==="gerencial" && !ehGerente()) return;
+  relatorioExterno=null;
+  currentView = view;
+  document.querySelectorAll(".menu[data-view]").forEach(button=>{
+    button.classList.toggle("active",button.dataset.view===view);
+  });
+  if(view==="painel") renderPainel();
+  if(view==="agenda") renderAgenda();
+  if(view==="auditorias") renderAuditorias();
+  if(view==="acoes") renderAcoes();
+  if(view==="checklists") renderChecklists();
+  if(view==="locais") renderLocais();
+  if(view==="relatorios") renderRelatorios();
+  if(view==="equipe") renderEquipe();
+  if(view==="config") renderConfig();
+  if(view==="instalar") renderInstalar();
+  if(view==="gerencial") renderGerencial();
+}
+/* =========================================================
+   PAINEL GERAL
+   ========================================================= */
+function renderPainel(){
+  if(!authState.ready) return;
+  setWide(true);
+  setTitle("📊 Painel Geral");
+  const fotos = db.auditorias.reduce(
+    (total,a)=>total+(a.totalFotos || 0),0
+  );
+  const pendentes = db.acoes.filter(a=>a.status!=="Concluída").length;
+  appContent.innerHTML = `
+    <div class="content">
+      <p class="cloud-note">Este painel mostra somente os seus registros.${ehGerente()?" Para acompanhar os funcionários, abra Vistorias da equipe.":" Outras contas de funcionários não têm acesso às suas vistorias."}</p>
+      <div class="grid">
+        <div class="card">
+          <div class="muted">Auditorias realizadas</div>
+          <div class="kpi">${db.auditorias.length}</div>
+        </div>
+        <div class="card">
+          <div class="muted">Fotografias documentadas</div>
+          <div class="kpi">${fotos}</div>
+        </div>
+        <div class="card">
+          <div class="muted">Ações pendentes</div>
+          <div class="kpi">${pendentes}</div>
+        </div>
+        <div class="card">
+          <div class="muted">Equipe cadastrada</div>
+          <div class="kpi">${db.equipe.length}</div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <h3>Iniciar uma nova vistoria</h3>
+        <p class="muted">Registre como você está, preencha os dados e documente cada etapa com foto e descrição.</p>
+        <button class="btn full" onclick="novaVistoria()">＋ Nova Vistoria</button>
+      </div>
+      <div class="card">
+        <h3>Últimas auditorias</h3>
+        ${
+          db.auditorias.length===0
+          ? `<p class="muted">Nenhuma auditoria concluída ainda.</p>`
+          : db.auditorias.slice().reverse().slice(0,5).map(a=>`
+            <div class="list-row">
+              <div>
+                <b>${esc(a.tipo)}</b>
+                <div class="muted">📍 ${esc(a.local)} · ${esc(dataHora(a.finalizadoEm))}</div>
+              </div>
+              <button class="btn secondary" onclick="abrirRelatorio('${a.id}')">Ver Laudo</button>
+            </div>
+          `).join("")
+        }
+      </div>
+    </div>
+  `;
+}
+/* =========================================================
+   ETAPA 1 — COMO VOCÊ ESTÁ? (1 A 10)
+   ========================================================= */
+const humores = [
+  {n:1,face:"😢",texto:"Muito triste",cor:"#b91c1c"},
+  {n:2,face:"😞",texto:"Triste",cor:"#dc2626"},
+  {n:3,face:"😖",texto:"Chateado",cor:"#ea580c"},
+  {n:4,face:"🙁",texto:"Regular",cor:"#f59e0b"},
+  {n:5,face:"😐",texto:"Neutro",cor:"#eab308"},
+  {n:6,face:"🙂",texto:"Razoável",cor:"#facc15"},
+  {n:7,face:"😊",texto:"Bem",cor:"#38bdf8"},
+  {n:8,face:"😄",texto:"Muito bem",cor:"#2563eb"},
+  {n:9,face:"😁",texto:"Animado",cor:"#22c55e"},
+  {n:10,face:"🤩",texto:"Excelente",cor:"#15803d"}
+];
+function novaVistoria(){
+  if(!authState.ready) return mostrarAcesso();
+  if(!authState.profile.pode_laudo){alert("Seu acesso não está autorizado a emitir laudos. Fale com o gerente.");return;}
+  if(!String(authState.profile.matricula||"").trim()){alert("Peça ao gerente para preencher sua matrícula em Equipe e Permissões antes da primeira vistoria.");return;}
+  humorSelecionado = 0;
+  dadosAuditoria = null;
+  currentView = "vistoria";
+  document.querySelectorAll(".menu[data-view]").forEach(b=>b.classList.remove("active"));
+  setWide(false);
+  setTitle("Nova Vistoria — Como você está?");
+  appContent.innerHTML = `
+    <div class="content mood-screen">
+      <h2>Como você está?</h2>
+      <p class="muted">Selecione de 1 a 10 antes de iniciar</p>
+      <div class="mood-row">
+        ${humores.map(h=>`
+          <button class="mood-btn" id="mood_${h.n}"
+                  onclick="selecionarHumor(${h.n})"
+                  style="background:${h.cor}18">
+            ${h.face}
+            <small style="color:${h.cor}">${h.n}</small>
+          </button>
+        `).join("")}
+      </div>
+      <div id="humorSelecionadoTexto" class="muted">Selecione um rosto acima</div>
+      <button class="btn full" onclick="irParaDados()">
+        Continuar para Auditoria →
+      </button>
+      <button class="btn secondary full" onclick="navigate('painel')">
+        Cancelar
+      </button>
+    </div>
+  `;
+}
+function selecionarHumor(numero){
+  humorSelecionado = numero;
+  document.querySelectorAll(".mood-btn").forEach(button=>{
+    button.classList.remove("selected");
+    button.style.borderColor="transparent";
+  });
+  const humor = humores.find(h=>h.n===numero);
+  const botao = document.getElementById("mood_"+numero);
+  botao.classList.add("selected");
+  botao.style.borderColor = humor.cor;
+  document.getElementById("humorSelecionadoTexto").innerHTML =
+    `<b style="font-size:20px">${humor.face} ${numero}/10 — ${humor.texto}</b>`;
+}
+function normalizarTexto(valor){
+  return String(valor ?? "").trim().toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+}
+function opcoesVistoriasAnteriores(local=""){
+  const busca = normalizarTexto(local);
+  const anteriores = db.auditorias.slice().reverse().filter(a=>
+    !busca || normalizarTexto(a.local).includes(busca)
+  ).slice(0,20);
+  return `
+    <option value="">Começar sem vincular vistoria anterior</option>
+    ${anteriores.map(a=>`
+      <option value="${esc(a.id)}">${esc(a.tipo)} · ${esc(a.local)} · ${esc(dataHora(a.finalizadoEm))}</option>
+    `).join("")}
+  `;
+}
+function atualizarListaVistoriasAnteriores(){
+  const seletor = document.getElementById("campoAuditoriaAnterior");
+  const local = document.getElementById("campoLocal");
+  if(!seletor || !local) return;
+  const selecionada = seletor.value;
+  seletor.innerHTML = opcoesVistoriasAnteriores(local.value);
+  if(Array.from(seletor.options).some(opcao=>opcao.value===selecionada)){
+    seletor.value = selecionada;
+  }
+}
+function irParaDados(){
+  if(!humorSelecionado){
+    alert("Selecione como você está antes de continuar!");
+    return;
+  }
+  setTitle("Nova Vistoria — Dados");
+  appContent.innerHTML = `
+    <div class="header">
+      <h1>Nova Auditoria</h1>
+      <p>Como está: ${humorSelecionado}/10</p>
+    </div>
+    <div class="content">
+      <div class="form-group">
+        <label>Tipo de Vistoria</label>
+        <input id="campoTipo" placeholder="Digite o tipo da vistoria">
+      </div>
+      <div class="form-group">
+        <label>Checklist / Modelo</label>
+        <select id="campoChecklist">
+          ${db.checklists.map(c=>`
+            <option value="${c.id}">${esc(c.nome)}</option>
+          `).join("")}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Local / Setor</label>
+        <input id="campoLocal" placeholder="Digite o local ou setor"
+               oninput="atualizarListaVistoriasAnteriores()">
+      </div>
+      <div class="form-group">
+        <label>Vistoria anterior para usar como padrão (opcional)</label>
+        <select id="campoAuditoriaAnterior">
+          ${opcoesVistoriasAnteriores()}
+        </select>
+        <p class="muted">Ao vincular uma vistoria, você poderá carregar os nomes dos registros e consultar descrições anteriores apenas nesses registros.</p>
+      </div>
+      <div class="form-group">
+        <label>Matrícula do Funcionário</label>
+        <input id="campoMatricula" value="${esc(authState.profile.matricula)}" readonly>
+        <p class="muted">Vinculada à sua conta. Nome e cargo são obtidos do cadastro autorizado pelo gerente.</p>
+      </div>
+      <button class="btn full" onclick="iniciarAuditoria()">
+        Iniciar Registro →
+      </button>
+    </div>
+  `;
+}
+/* =========================================================
+   EXECUÇÃO DA VISTORIA (COM PÁGINAS E QUADRADO ÚNICO DE FOTO)
+   ========================================================= */
+function novoBloco(item=""){
+  return {
+    id:uid("reg"),
+    item:item,
+    foto:"",
+    desc:"",
+    timestamp:"",
+    status:"",
+    reutilizada:false
+  };
+}
+function iniciarAuditoria(){
+  if(!authState.ready || !authState.profile.pode_laudo) return;
+  const tipo = document.getElementById("campoTipo").value.trim();
+  const local = document.getElementById("campoLocal").value.trim();
+  const matricula = String(authState.profile.matricula||"").trim();
+  const checklistId = document.getElementById("campoChecklist").value;
+  const vinculadaId = document.getElementById("campoAuditoriaAnterior").value;
+  const auditoriaAnterior = db.auditorias.find(a=>a.id===vinculadaId);
+  if(!tipo || !local || !matricula){
+    alert("Preencha tipo, local e matrícula.");
+    return;
+  }
+  const checklist = db.checklists.find(c=>c.id===checklistId);
+  const funcionario = db.equipe.find(f=>f.matricula===matricula);
+  if(funcionario && (!funcionario.ativo || !funcionario.podeLaudo)){
+    alert("Este funcionário está sem permissão ativa para emitir laudos.");
+    return;
+  }
+  let blocos;
+  if(checklistId==="chk_rotina"){
+    blocos = [
+      novoBloco("Limpeza e organização"),
+      novoBloco("Segurança e acessos"),
+      novoBloco("Equipamentos e EPIs")
+    ];
+  }else{
+    blocos = [novoBloco()];
+  }
+  dadosAuditoria = {
+    id:uid("aud"),
+    proprietarioId:authState.user.id,
+    tipo,
+    local,
+    matricula,
+    auditoriaAnteriorId:auditoriaAnterior ? auditoriaAnterior.id : "",
+    checklistId,
+    checklistNome:checklist ? checklist.nome : "Vistoria",
+    humor:humorSelecionado,
+    iniciadoEm:new Date().toISOString(),
+    paginas:[{
+      id:uid("pag"),
+      titulo:"Página 1",
+      blocos
+    }]
+  };
+  paginaAtual = 0;
+  mostrarExecucao();
+}
+function mostrarExecucao(){
+  setWide(false);
+  setTitle("Executando Vistoria");
+  renderExecucao();
+}
+function paginaCorrespondenteVinculada(auditoria,pagina,index){
+  if(!auditoria || !Array.isArray(auditoria.paginas) || !auditoria.paginas.length) return null;
+  const titulo = normalizarTexto(pagina && pagina.titulo);
+  return auditoria.paginas.find(p=>normalizarTexto(p.titulo)===titulo)
+    || auditoria.paginas[index]
+    || auditoria.paginas[0];
+}
+function renderExecucao(){
+  if(!dadosAuditoria) return;
+  const pagina = dadosAuditoria.paginas[paginaAtual];
+  const auditoriaAnterior = db.auditorias.find(a=>a.id===dadosAuditoria.auditoriaAnteriorId);
+  const paginaAnterior = paginaCorrespondenteVinculada(auditoriaAnterior,pagina,paginaAtual);
+  const registrosModelo = paginaAnterior && Array.isArray(paginaAnterior.blocos)
+    ? paginaAnterior.blocos.filter(b=>String(b.item||"").trim())
+    : [];
+  appContent.innerHTML = `
+    <div class="header">
+      <h1>Executando Vistoria</h1>
+      <p>${esc(dadosAuditoria.tipo)} · ${esc(dadosAuditoria.local)}</p>
+    </div>
+    <div class="content">
+      <!-- ABAS DAS PÁGINAS -->
+      <div class="page-tabs">
+        ${dadosAuditoria.paginas.map((p,index)=>`
+          <button class="page-tab ${index===paginaAtual?"active":""}"
+                  onclick="mudarPagina(${index})">
+            📄 ${index+1}. ${esc(p.titulo)}
+          </button>
+        `).join("")}
+        <button class="page-tab" onclick="novaPagina()">➕ Nova Página</button>
+      </div>
+      <!-- TÍTULO DA PÁGINA ATUAL -->
+      <div class="card">
+        <div class="record-head" style="margin-bottom:0">
+          <div>
+            <label style="font-size:12px;font-weight:700">Nome desta Página / Etapa</label>
+            <input value="${esc(pagina.titulo)}"
+                   oninput="renomearPagina(this.value)"
+                   placeholder="Digite o nome da página ou etapa">
+          </div>
+          <button class="trash" title="Excluir página" onclick="excluirPagina()">🗑️</button>
+        </div>
+      </div>
+      ${auditoriaAnterior && paginaAnterior ? `
+        <div class="card page-template-card">
+          <h3>Padrão da vistoria vinculada</h3>
+          <p class="muted">${esc(auditoriaAnterior.tipo)} · ${esc(auditoriaAnterior.local)} · ${esc(dataHora(auditoriaAnterior.finalizadoEm))}</p>
+          ${registrosModelo.length ? `
+            <div class="page-template-list">
+              ${registrosModelo.map((bloco,index)=>`
+                <div class="page-template-row">
+                  <span>Registro #${index+1}</span>
+                  <b>${esc(bloco.item)}</b>
+                </div>
+              `).join("")}
+            </div>
+            <button class="btn secondary full" onclick="carregarPadraoPagina()">Carregar estes nomes de registro</button>
+            <p class="muted" style="margin-top:8px">As fotos, situações e descrições não são copiadas. As descrições anteriores ficam disponíveis somente nos registros carregados.</p>
+          ` : `<p class="muted" style="margin-top:8px">A vistoria vinculada ainda não tem nomes de registros para reutilizar nesta etapa.</p>`}
+        </div>
+      ` : ""}
+      <!-- LISTA DE REGISTROS DA PÁGINA -->
+      <div id="registros">
+        ${pagina.blocos.map((bloco,index)=>renderBloco(bloco,index)).join("")}
+      </div>
+      <button class="btn green full" onclick="adicionarBloco()">
+        ➕ Adicionar Registro
+      </button>
+      <!-- BOTÃO FINALIZAR LÁ EM BAIXO -->
+      <div class="card no-print" style="margin-top:20px">
+        <button class="btn full" onclick="finalizarAuditoria()">
+          ✅ Finalizar Vistoria
+        </button>
+        <button class="btn secondary full" onclick="cancelarVistoria()">
+          Cancelar
+        </button>
+      </div>
+    </div>
+  `;
+}
+function carregarPadraoPagina(){
+  if(!dadosAuditoria) return;
+  const paginaAtualObj = dadosAuditoria && dadosAuditoria.paginas[paginaAtual];
+  const auditoriaAnterior = db.auditorias.find(a=>a.id===dadosAuditoria.auditoriaAnteriorId);
+  const paginaAnterior = paginaCorrespondenteVinculada(auditoriaAnterior,paginaAtualObj,paginaAtual);
+  if(!paginaAtualObj || !paginaAnterior){
+    alert("Não foi encontrada uma etapa correspondente na vistoria vinculada.");
+    return;
+  }
+  const registrosModelo = Array.isArray(paginaAnterior.blocos)
+    ? paginaAnterior.blocos.filter(b=>String(b.item||"").trim())
+    : [];
+  if(!registrosModelo.length){
+    alert("A etapa anterior não tem nomes de registros para reutilizar.");
+    return;
+  }
+  const paginaTemDados = (paginaAtualObj.blocos || []).some(b=>
+    String(b.item||"").trim() || String(b.desc||"").trim() || b.foto || b.status
+  );
+  if(paginaTemDados && !confirm("Substituir os registros atuais pelos nomes da vistoria vinculada? Fotos e descrições atuais serão removidas desta etapa.")) return;
+  const indicePaginaAnterior = auditoriaAnterior.paginas.indexOf(paginaAnterior);
+  paginaAtualObj.titulo = paginaAnterior.titulo || paginaAtualObj.titulo;
+  paginaAtualObj.blocos = registrosModelo.map(blocoOrigem=>{
+    const bloco = novoBloco(blocoOrigem.item);
+    bloco.reutilizada = true;
+    bloco.historicoOrigemAuditoriaId = auditoriaAnterior.id;
+    bloco.historicoOrigemPaginaId = paginaAnterior.id;
+    bloco.historicoOrigemPaginaTitulo = paginaAnterior.titulo;
+    bloco.historicoOrigemPaginaIndice = indicePaginaAnterior;
+    bloco.historicoOrigemBlocoId = blocoOrigem.id;
+    bloco.historicoOrigemItemNome = blocoOrigem.item;
+    return bloco;
+  });
+  renderExecucao();
+}
+function obterDescricoesAnteriores(bloco){
+  if(!bloco.reutilizada || !bloco.historicoOrigemAuditoriaId) return [];
+  const historico = [];
+  const vistas = new Set();
+  let auditoriaId = bloco.historicoOrigemAuditoriaId;
+  let paginaId = bloco.historicoOrigemPaginaId;
+  let paginaTitulo = bloco.historicoOrigemPaginaTitulo || "";
+  let paginaIndice = Number(bloco.historicoOrigemPaginaIndice) || 0;
+  let registroId = bloco.historicoOrigemBlocoId;
+  let itemNome = bloco.historicoOrigemItemNome || bloco.item;
+  let primeiro = true;
+
+  for(let tentativas=0; auditoriaId && tentativas<5; tentativas++){
+    const auditoria = db.auditorias.find(a=>a.id===auditoriaId);
+    if(!auditoria || !Array.isArray(auditoria.paginas)) break;
+    let pagina = primeiro ? auditoria.paginas.find(p=>p.id===paginaId) : null;
+    if(!pagina){
+      pagina = auditoria.paginas.find(p=>normalizarTexto(p.titulo)===normalizarTexto(paginaTitulo))
+        || auditoria.paginas[paginaIndice]
+        || auditoria.paginas[0];
+    }
+    if(!pagina || !Array.isArray(pagina.blocos)) break;
+    let registro = primeiro ? pagina.blocos.find(b=>b.id===registroId) : null;
+    if(!registro){
+      registro = pagina.blocos.find(b=>normalizarTexto(b.item)===normalizarTexto(itemNome));
+    }
+    if(!registro) break;
+    const descricao = String(registro.desc||"").trim();
+    const chave = normalizarTexto(descricao);
+    if(descricao && !vistas.has(chave)){
+      historico.push({descricao,data:auditoria.finalizadoEm});
+      vistas.add(chave);
+    }
+    paginaTitulo = pagina.titulo || paginaTitulo;
+    paginaIndice = auditoria.paginas.indexOf(pagina);
+    itemNome = registro.item || itemNome;
+    auditoriaId = auditoria.auditoriaAnteriorId || "";
+    primeiro = false;
+  }
+  return historico;
+}
+function renderHistoricoDescricoes(bloco){
+  const historico = obterDescricoesAnteriores(bloco);
+  if(!historico.length) return "";
+  return `
+    <div class="description-history-title">Descrições anteriores deste registro · toque para reutilizar</div>
+    <div class="description-history-list">
+      ${historico.map(item=>`
+        <button type="button" class="description-history-button"
+          title="${esc(item.descricao)}"
+          onclick="usarDescricaoHistorico('${bloco.id}',${esc(JSON.stringify(item.descricao))})">
+          <span>${esc(item.descricao)}</span>
+          <small>${esc(dataHora(item.data))}</small>
+        </button>
+      `).join("")}
+    </div>
+  `;
+}
+function usarDescricaoHistorico(blocoId,descricao){
+  const bloco = blocoAtual(blocoId);
+  if(!bloco) return;
+  bloco.desc = descricao;
+  bloco.descricaoReutilizada = true;
+  const textarea = document.getElementById("desc_"+blocoId);
+  if(textarea) textarea.value = descricao;
+}
+function renderBloco(bloco,index){
+  const historico = renderHistoricoDescricoes(bloco);
+  return `
+    <div class="card">
+      <!-- NOME DO ITEM ACIMA DE CADA FOTO + LIXEIRA SOZINHA -->
+      <div class="record-head">
+        <div>
+          <label style="font-size:12px;font-weight:700;color:var(--primary)">
+            📸 Registro #${index+1} — Local ou Item Vistoriado
+          </label>
+          <input value="${esc(bloco.item)}"
+                 placeholder="Digite o nome do local ou item"
+                 oninput="atualizarBloco('${bloco.id}','item',this.value)">
+        </div>
+        <button class="trash" title="Excluir registro" onclick="removerBloco('${bloco.id}')">🗑️</button>
+      </div>
+      <!-- QUADRADO ÚNICO DA FOTO AO LADO DA DESCRIÇÃO -->
+      <div class="photo-desc-layout">
+        <div>
+          <div class="single-photo-box" onclick="clicarQuadradoFoto('${bloco.id}','camera')">
+            ${
+              bloco.foto
+              ? `<img src="${bloco.foto}" alt="Foto">
+                 <div class="change-tag">📷 Trocar foto</div>`
+              : `<span style="font-size:28px">📷</span>
+                 <b style="font-size:13px;margin-top:4px">Foto</b>
+                 <span style="font-size:10px;color:var(--muted)">Toque p/ abrir a câmera</span>`
+            }
+          </div>
+          <div class="photo-actions">
+            <button type="button" onclick="clicarQuadradoFoto('${bloco.id}','camera')">📷 Câmera</button>
+            <button type="button" onclick="clicarQuadradoFoto('${bloco.id}','galeria')">🖼️ Galeria</button>
+          </div>
+          ${bloco.timestamp ? `<div class="photo-time">📅 ${esc(bloco.timestamp)}</div>` : ""}
+        </div>
+        <div class="desc-side">
+          <textarea id="desc_${bloco.id}"
+                    placeholder="Descrição da foto..."
+                    oninput="atualizarBloco('${bloco.id}','desc',this.value)"
+          >${esc(bloco.desc)}</textarea>
+        </div>
+      </div>
+      ${historico ? `<div class="description-history">${historico}</div>` : ""}
+      <div class="form-group" style="margin-top:10px;margin-bottom:0">
+        <label style="font-size:12px">Situação (opcional)</label>
+        <select onchange="atualizarBloco('${bloco.id}','status',this.value)">
+          <option value="" ${bloco.status===""?"selected":""}>Selecione uma situação</option>
+          <option value="Conforme" ${bloco.status==="Conforme"?"selected":""}>✅ Conforme</option>
+          <option value="Não Conforme" ${bloco.status==="Não Conforme"?"selected":""}>❌ Não Conforme (gera ação corretiva)</option>
+          <option value="N/A" ${bloco.status==="N/A"?"selected":""}>⚪ N/A</option>
+        </select>
+      </div>
+    </div>
+  `;
+}
+function blocoAtual(id){
+  if(!dadosAuditoria) return null;
+  for(const pagina of dadosAuditoria.paginas){
+    const bloco = pagina.blocos.find(b=>b.id===id);
+    if(bloco) return bloco;
+  }
+  return null;
+}
+function atualizarBloco(id,campo,valor){
+  const bloco = blocoAtual(id);
+  if(bloco) bloco[campo] = valor;
+}
+function mudarPagina(index){
+  if(!dadosAuditoria.paginas[index]) return;
+  paginaAtual = index;
+  renderExecucao();
+}
+function renomearPagina(valor){
+  dadosAuditoria.paginas[paginaAtual].titulo = valor;
+}
+function novaPagina(){
+  dadosAuditoria.paginas.push({
+    id:uid("pag"),
+    titulo:"Página "+(dadosAuditoria.paginas.length+1),
+    blocos:[novoBloco()]
+  });
+  paginaAtual = dadosAuditoria.paginas.length-1;
+  renderExecucao();
+}
+function excluirPagina(){
+  if(dadosAuditoria.paginas.length===1){
+    alert("A vistoria precisa ter pelo menos uma página.");
+    return;
+  }
+  if(!confirm("Excluir esta página?")) return;
+  dadosAuditoria.paginas.splice(paginaAtual,1);
+  paginaAtual = Math.max(0,paginaAtual-1);
+  renderExecucao();
+}
+function adicionarBloco(){
+  dadosAuditoria.paginas[paginaAtual].blocos.push(novoBloco());
+  renderExecucao();
+}
+function removerBloco(id){
+  const pagina = dadosAuditoria.paginas[paginaAtual];
+  if(pagina.blocos.length<=1){
+    alert("Mantenha pelo menos um registro nesta página.");
+    return;
+  }
+  pagina.blocos = pagina.blocos.filter(b=>b.id!==id);
+  renderExecucao();
+}
+function cancelarVistoria(){
+  if(confirm("Cancelar e descartar esta vistoria?")){
+    dadosAuditoria = null;
+    navigate("painel");
+  }
+}
+/* =========================================================
+   CLIQUE NO QUADRADO ÚNICO -> ABRE CÂMERA OU GALERIA + DATA/HORA
+   ========================================================= */
+function clicarQuadradoFoto(id,origem="camera"){
+  fotoDestino = id;
+  const input = document.getElementById(origem==="galeria" ? "photoInput" : "cameraInput");
+  input.value = "";
+  input.click();
+}
+["photoInput","cameraInput"].forEach(idInput=>{
+  document.getElementById(idInput).addEventListener("change",function(){
+    const file = this.files && this.files[0];
+    if(file) processarFoto(file);
+  });
+});
+function processarFoto(file){
+  const destino = fotoDestino;
+  fotoDestino = null;
+  if(!destino) return;
+  const reader = new FileReader();
+  reader.onload = function(event){
+    const image = new Image();
+    image.onload = function(){
+      const bloco = blocoAtual(destino);
+      if(!bloco) return;
+      const limite = 1000;
+      let largura = image.width;
+      let altura = image.height;
+      if(largura>limite || altura>limite){
+        if(largura>altura){
+          altura = Math.round(altura*limite/largura);
+          largura = limite;
+        }else{
+          largura = Math.round(largura*limite/altura);
+          altura = limite;
+        }
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = largura;
+      canvas.height = altura;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(image,0,0,largura,altura);
+      const agora = new Date();
+      const textoData = dataHora(agora);
+      const carimbo = "Auditor Pró • " + textoData;
+      const faixa = Math.max(40,Math.round(altura*.075));
+      let fonte = Math.max(13,Math.round(largura*.026));
+      ctx.fillStyle="rgba(0,0,0,.75)";
+      ctx.fillRect(0,altura-faixa,largura,faixa);
+      ctx.fillStyle="#fff";
+      ctx.textBaseline="middle";
+      ctx.font="600 "+fonte+"px Arial";
+      ctx.fillText(carimbo,12,altura-faixa/2,largura-24);
+      bloco.foto = canvas.toDataURL("image/jpeg",.75);
+      bloco.timestamp = textoData;
+      renderExecucao();
+    };
+    image.src = event.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+/* =========================================================
+   FINALIZAR E GERAR LAUDO COMPLETO
+   ========================================================= */
+function blocoPreenchido(b){
+  return b.item.trim() || b.desc.trim() || b.foto || b.status;
+}
+function finalizarAuditoria(){
+  if(!authState.ready || !dadosAuditoria || !authState.profile.pode_laudo) return;
+  const antes=clonar(db);
+  let preenchidos = 0;
+  dadosAuditoria.paginas.forEach(pagina=>{
+    pagina.blocos.forEach(bloco=>{
+      if(blocoPreenchido(bloco)) preenchidos++;
+    });
+  });
+  if(!preenchidos){
+    alert("Adicione pelo menos uma foto ou descrição antes de finalizar.");
+    return;
+  }
+  const funcionario = db.equipe.find(
+    f=>f.matricula===dadosAuditoria.matricula
+  ) || {
+    nome:"Colaborador ("+dadosAuditoria.matricula+")",
+    cargo:"Vistoriador"
+  };
+  const concluida = JSON.parse(JSON.stringify(dadosAuditoria));
+  concluida.finalizadoEm = new Date().toISOString();
+  concluida.nomeFuncionario = funcionario.nome;
+  concluida.cargoFuncionario = cargoExibicao(funcionario.cargo);
+  concluida.totalFotos = 0;
+  concluida.paginas.forEach(pagina=>{
+    pagina.blocos.forEach(bloco=>{
+      if(bloco.foto) concluida.totalFotos++;
+      if(bloco.status==="Não Conforme"){
+        db.acoes.push({
+          id:uid("acao"),
+          auditoriaId:concluida.id,
+          titulo:"Corrigir: "+(bloco.item || "Item vistoriado"),
+          descricao:bloco.desc || "Não conforme identificado na vistoria",
+          local:concluida.local,
+          status:"Aberta",
+          criadoEm:concluida.finalizadoEm
+        });
+      }
+    });
+  });
+  if(!db.tipos.includes(concluida.tipo)) db.tipos.push(concluida.tipo);
+  if(!db.locais.includes(concluida.local)) db.locais.push(concluida.local);
+  db.auditorias.push(concluida);
+  if(!saveDB()){db=antes;return;}
+  dadosAuditoria = null;
+  abrirRelatorio(concluida.id);
+}
+function renderAuditorias(){
+  setWide(true);
+  setTitle("📋 Auditorias Feitas");
+  appContent.innerHTML = `
+    <div class="content">
+      <div class="card">
+        <h3>Histórico de Laudos e Auditorias</h3>
+        ${
+          db.auditorias.length===0
+          ? `<p class="muted">Nenhuma auditoria finalizada.</p>`
+          : db.auditorias.slice().reverse().map(a=>`
+            <div class="list-row">
+              <div>
+                <b>${esc(a.tipo)}</b>
+                <div class="muted">
+                  📍 ${esc(a.local)} · ${esc(dataHora(a.finalizadoEm))}<br>
+                  👤 ${esc(a.nomeFuncionario)} (${esc(cargoExibicao(a.cargoFuncionario))}) · 📷 ${a.totalFotos} foto(s)
+                </div>
+              </div>
+              <button class="btn" onclick="abrirRelatorio('${a.id}')">
+                Abrir Laudo
+              </button>
+            </div>
+          `).join("")
+        }
+      </div>
+    </div>
+  `;
+}
+function abrirRelatorio(id){
+  if(!authState.ready) return;
+  const auditoria = obterAuditoriaRelatorio(id);
+  if(!auditoria) return navigate("auditorias");
+  currentView="relatorio";
+  setWide(true);
+  setTitle("📄 Laudo da Vistoria");
+  const humor = humores.find(h=>h.n===auditoria.humor);
+  const botoesCompartilhar = auditoria.pdfSalvoEm ? `
+    <div class="report-share no-print">
+      <p class="muted">PDF marcado como salvo em ${esc(dataHora(auditoria.pdfSalvoEm))}. Agora você pode enviá-lo pelo menu de compartilhamento do aparelho.</p>
+      <div class="actions">
+        <button class="btn" onclick="selecionarPDFParaCompartilhar('${auditoria.id}')">📎 Escolher PDF e compartilhar</button>
+        <button class="btn secondary" onclick="compartilharWhatsApp('${auditoria.id}')">📱 WhatsApp (resumo)</button>
+        <button class="btn secondary" onclick="compartilharEmail('${auditoria.id}')">✉️ E-mail (resumo)</button>
+      </div>
+      <div id="pdfShareReady" style="margin-top:10px"></div>
+      <p class="muted" id="pdfCloudStatus" style="margin-top:8px">${auditoria.pdfStoragePath?"Cópia do PDF enviada ao Supabase.":"Ao compartilhar o arquivo PDF, o Android ou iPhone mostra os aplicativos compatíveis instalados, como WhatsApp, e-mail e leitores de PDF."}</p>
+    </div>` : "";
+  appContent.innerHTML = `
+    <div class="header no-print">
+      <h1>📄 Laudo da Vistoria</h1>
+      <p>${relatorioExterno?"Consulta gerencial. Os dados originais do funcionário não serão alterados.":"Confira o documento antes de salvar em PDF"}</p>
+    </div>
+    <div class="content report-document">
+      <div class="report-print-title">
+        <h1>Laudo de Vistoria</h1>
+        <p>Auditor Pró · Documento de auditoria</p>
+      </div>
+      <div class="card report-meta">
+        <h2>${esc(auditoria.tipo)}</h2>
+        <p><b>Local / Setor:</b> ${esc(auditoria.local)}</p>
+        <p><b>Modelo:</b> ${esc(auditoria.checklistNome)}</p>
+        <p><b>Início:</b> ${esc(dataHora(auditoria.iniciadoEm))}</p>
+        <p><b>Conclusão:</b> ${esc(dataHora(auditoria.finalizadoEm))}</p>
+      </div>
+      <!-- COMO ESTOU DO COLABORADOR + DADOS -->
+      <div class="card report-meta">
+        <h3>Dados do Colaborador Responsável</h3>
+        <div class="signature">
+          <div><span class="muted">Nome</span><br><b>${esc(auditoria.nomeFuncionario)}</b></div>
+          <div><span class="muted">Cargo / Função</span><br><b>${esc(cargoExibicao(auditoria.cargoFuncionario))}</b></div>
+          <div><span class="muted">Matrícula</span><br><b>${esc(auditoria.matricula)}</b></div>
+          <div>
+            <span class="muted">Como Estou (Bem-estar)</span><br>
+            <b>${humor ? humor.face+" "+humor.n+"/10 ("+humor.texto+")" : auditoria.humor+"/10"}</b>
+          </div>
+        </div>
+      </div>
+      ${auditoria.paginas.map((pagina,index)=>`
+        <div class="card report-page-section">
+          <h3 style="color:var(--primary)">📑 ${esc(pagina.titulo || ("Página "+(index+1)))}</h3>
+          ${pagina.blocos.map((bloco,bIdx)=>`
+            <article class="report-record">
+              <div class="report-record-heading">
+              <b>${esc(bloco.item || ("Registro #"+(bIdx+1)))}</b>
+              ${bloco.status ? `<span class="badge" style="margin-left:8px">${esc(bloco.status)}</span>` : ""}
+              </div>
+              <div class="report-photo-row">
+                <div class="report-image">
+                  ${
+                    bloco.foto
+                    ? `<img src="${bloco.foto}" alt="Foto">`
+                    : `<div class="muted">Sem foto</div>`
+                  }
+                </div>
+                <div>
+                  <p style="white-space:pre-wrap;font-weight:600">${esc(bloco.desc || "Sem descrição")}</p>
+                  ${bloco.timestamp ? `<p class="muted" style="margin-top:6px">📅 ${esc(bloco.timestamp)}</p>` : ""}
+                </div>
+              </div>
+            </article>
+          `).join("")}
+        </div>
+      `).join("")}
+      <div class="report-actions no-print">
+        <button class="btn green" onclick="salvarPDFLaudo('${auditoria.id}')">💾 Salvar PDF</button>
+        ${usaImpressaoNativa()?`<button class="btn secondary" onclick="salvarPDFLaudo('${auditoria.id}',true)">📄 Gerar PDF direto</button>`:""}
+        ${auditoria.pdfStoragePath?`<button class="btn secondary" onclick="abrirPDFDaNuvem('${esc(auditoria.id)}')">Abrir PDF da nuvem</button>`:""}
+        <button class="btn secondary" onclick="voltarDoRelatorio()">← Voltar</button>
+      </div>
+      ${botoesCompartilhar}
+    </div>
+  `;
+}
+function usaImpressaoNativa(){
+  // Android (Chrome, APK/TWA e WebView) ignora window.print(); nesses casos o PDF é gerado direto no app.
+  return !infoDispositivo().android;
+}
+function nomeArquivoPDF(auditoria){
+  const base=(auditoria.tipo+"-"+auditoria.local).normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+    .replace(/[^a-zA-Z0-9]+/g,"-").replace(/^-+|-+$/g,"").toLowerCase().slice(0,60) || "laudo";
+  return "laudo-"+base+"-"+String(auditoria.finalizadoEm||"").slice(0,10)+".pdf";
+}
+function marcarPDFSalvo(id){
+  const atual = obterAuditoriaRelatorio(id);
+  if(!atual) return;
+  atual.pdfSalvoEm = new Date().toISOString();
+  if(!relatorioExterno) saveDB();
+}
+async function salvarPDFLaudo(id,forcarGeracao=false){
+  const auditoria = obterAuditoriaRelatorio(id);
+  if(!auditoria) return;
+  const epoch=authState.epoch;
+  if(!forcarGeracao && usaImpressaoNativa()){
+    const aposImprimir = ()=>{
+      setTimeout(()=>{
+        if(epoch!==authState.epoch || !authState.ready) return;
+        if(!obterAuditoriaRelatorio(id)) return;
+        if(confirm("Você conseguiu salvar o laudo em PDF? Ao confirmar, as opções para compartilhar serão liberadas.")){
+          marcarPDFSalvo(id);
+          if(!relatorioExterno) window.enviarPDFParaSupabase(obterAuditoriaRelatorio(id));
+          abrirRelatorio(id);
+        }
+      },150);
+    };
+    window.addEventListener("afterprint",aposImprimir,{once:true});
+    window.print();
+    return;
+  }
+  const botoes=document.querySelectorAll(".report-actions button");
+  botoes.forEach(b=>b.disabled=true);
+  definirStatusSync("Gerando PDF do laudo...");
+  try{
+    const pdf=await gerarPDFDoRelatorio();
+    if(epoch!==authState.epoch) return;
+    const nome=nomeArquivoPDF(auditoria);
+    const arquivo=new File([pdf],nome,{type:"application/pdf"});
+    pdfShareId=id;
+    pdfShareFile=arquivo;
+    marcarPDFSalvo(id);
+    let compartilhado=false;
+    if(navigator.share && navigator.canShare && navigator.canShare({files:[arquivo]})){
+      try{
+        await navigator.share({files:[arquivo],title:"Laudo de Vistoria - "+auditoria.tipo,text:"Laudo Auditor Pró - "+auditoria.local});
+        compartilhado=true;
+      }catch(error){
+        // Cancelou a janela de compartilhar: o PDF continua disponível nos botões da tela.
+        compartilhado=error.name==="AbortError";
+      }
+    }
+    if(!compartilhado) baixarArquivo(nome,arquivo);
+    if(!relatorioExterno) window.enviarPDFParaSupabase(auditoria,arquivo);
+    if(epoch!==authState.epoch) return;
+    abrirRelatorio(id);
+    const area=document.getElementById("pdfShareReady");
+    if(area){
+      pdfShareId=id;
+      pdfShareFile=arquivo;
+      area.innerHTML=`<p class="muted">PDF gerado: <b>${esc(nome)}</b></p>
+        <div class="actions">
+          <button class="btn" onclick="abrirCompartilhamentoPDF()">📤 Enviar para WhatsApp, e-mail ou outro app</button>
+          <button class="btn secondary" onclick="baixarPDFGerado()">⬇️ Salvar no aparelho</button>
+        </div>`;
+    }
+  }catch(error){
+    if(epoch===authState.epoch){
+      definirStatusSync("PDF não gerado.","error");
+      alert("Não foi possível gerar o PDF. Confira a internet (a biblioteca de PDF é carregada online) e tente novamente.");
+    }
+  }finally{
+    botoes.forEach(b=>b.disabled=false);
+  }
+}
+function baixarPDFGerado(){
+  if(!pdfShareFile) return;
+  baixarArquivo(pdfShareFile.name,pdfShareFile);
+}
+async function gerarPDFDoRelatorio(){
+  const relatorio=document.querySelector(".report-document");
+  if(!relatorio) throw new Error("Abra o laudo antes de gerar o PDF.");
+  const copia=relatorio.cloneNode(true);
+  copia.querySelectorAll(".no-print").forEach(el=>el.remove());
+  const titulo=copia.querySelector(".report-print-title");
+  if(titulo) titulo.style.display="block";
+  copia.style.cssText="width:186mm;padding:0;color:#0f172a;background:#fff;font-size:11px;";
+  copia.querySelectorAll(".card").forEach(el=>el.style.cssText="background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:0;padding:10px;margin-bottom:10px;");
+  copia.querySelectorAll(".muted").forEach(el=>el.style.color="#475569");
+  copia.querySelectorAll(".badge").forEach(el=>el.style.cssText="border:1px solid #94a3b8;background:#f1f5f9;color:#111;padding:2px 8px;border-radius:99px;font-size:10px;margin-left:6px;");
+  copia.querySelectorAll(".report-photo-row").forEach(el=>el.style.cssText="display:flex;gap:10px;align-items:flex-start;margin-top:8px;");
+  copia.querySelectorAll(".report-image").forEach(el=>el.style.cssText="width:40mm;flex:0 0 40mm;");
+  copia.querySelectorAll(".report-photo-row img").forEach(el=>el.style.cssText="display:block;width:40mm;height:34mm;object-fit:contain;border-radius:0;");
+  copia.querySelectorAll(".report-record").forEach(el=>el.style.cssText="border-top:1px solid #cbd5e1;padding:8px 0 4px;margin:0;");
+  await carregarBiblioteca("https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js");
+  return window.html2pdf().set({
+    margin:12,
+    image:{type:"jpeg",quality:.92},
+    html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff"},
+    jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},
+    pagebreak:{mode:["css","legacy"],avoid:[".report-record",".report-meta",".report-photo-row","img"]}
+  }).from(copia).outputPdf("blob");
+}
+function selecionarPDFParaCompartilhar(id){
+  const auditoria = obterAuditoriaRelatorio(id);
+  if(!auditoria || !auditoria.pdfSalvoEm){
+    alert("Salve o laudo em PDF antes de compartilhar.");
+    return;
+  }
+  pdfShareId = id;
+  pdfShareFile = null;
+  const area = document.getElementById("pdfShareReady");
+  if(area) area.innerHTML = "";
+  const input = document.getElementById("pdfShareInput");
+  input.value = "";
+  input.click();
+}
+async function compartilharArquivoPDF(input){
+  const file = input.files && input.files[0];
+  input.value = "";
+  pdfShareFile = null;
+  const area = document.getElementById("pdfShareReady");
+  if(area) area.innerHTML = "";
+  if(!file || !pdfShareId) return;
+  const auditoria = obterAuditoriaRelatorio(pdfShareId);
+  if(!auditoria || !auditoria.pdfSalvoEm) return;
+  if(file.type!=="application/pdf" && !/\.pdf$/i.test(file.name)){
+    alert("Selecione o arquivo PDF salvo para este laudo.");
+    return;
+  }
+  if(!navigator.share || (navigator.canShare && !navigator.canShare({files:[file]}))){
+    alert("Este navegador não compartilha arquivos diretamente. Abra o PDF em Downloads/Arquivos e use o botão Compartilhar do próprio aparelho.");
+    return;
+  }
+  pdfShareFile = file;
+  if(area){
+    area.innerHTML = `
+      <p class="muted">PDF selecionado: <b>${esc(file.name)}</b></p>
+      <button class="btn" onclick="abrirCompartilhamentoPDF()">📤 Abrir aplicativos para compartilhar</button>
+    `;
+  }
+}
+async function abrirCompartilhamentoPDF(){
+  const file = pdfShareFile;
+  const auditoria = obterAuditoriaRelatorio(pdfShareId);
+  if(!file || !auditoria || !auditoria.pdfSalvoEm) return;
+  if(!navigator.share || (navigator.canShare && !navigator.canShare({files:[file]}))){
+    alert("Este navegador não compartilha arquivos diretamente. Abra o PDF em Downloads/Arquivos e use o botão Compartilhar do próprio aparelho.");
+    return;
+  }
+  try{
+    await navigator.share({
+      files:[file],
+      title:"Laudo de Vistoria - "+auditoria.tipo,
+      text:"Laudo Auditor Pró - "+auditoria.local
+    });
+    pdfShareFile = null;
+    pdfShareId = null;
+    const area = document.getElementById("pdfShareReady");
+    if(area) area.innerHTML = `<p class="muted">Compartilhamento finalizado.</p>`;
+  }catch(error){
+    if(error.name!=="AbortError") alert("Não foi possível abrir o compartilhamento neste aparelho.");
+  }
+}
+function compartilharWhatsApp(id){
+  const a = obterAuditoriaRelatorio(id);
+  if(!a || !a.pdfSalvoEm){
+    alert("Salve o laudo em PDF antes de compartilhar.");
+    return;
+  }
+  const humor = humores.find(h=>h.n===a.humor);
+  const texto =
+    "📋 *LAUDO DE VISTORIA - AUDITOR PRÓ*\n"+
+    "🔹 *Tipo:* "+a.tipo+"\n"+
+    "📍 *Local:* "+a.local+"\n"+
+    "👤 *Colaborador:* "+a.nomeFuncionario+"\n"+
+    "🏷️ *Cargo:* "+cargoExibicao(a.cargoFuncionario)+"\n"+
+    "🆔 *Matrícula:* "+a.matricula+"\n"+
+    "😊 *Como estou:* "+(humor ? humor.n+"/10 ("+humor.texto+")" : a.humor+"/10")+"\n"+
+    "📅 *Data/Hora:* "+dataHora(a.finalizadoEm)+"\n"+
+    "📷 *Total de fotos:* "+a.totalFotos+"\n\n"+
+    "O PDF foi salvo no aparelho. Anexe o arquivo a esta conversa.";
+  window.open("https://wa.me/?text="+encodeURIComponent(texto),"_blank");
+}
+function compartilharEmail(id){
+  const a = obterAuditoriaRelatorio(id);
+  if(!a || !a.pdfSalvoEm){
+    alert("Salve o laudo em PDF antes de compartilhar.");
+    return;
+  }
+  const humor = humores.find(h=>h.n===a.humor);
+  const corpo =
+    "LAUDO DE VISTORIA - AUDITOR PRÓ\n\n"+
+    "Tipo: "+a.tipo+"\n"+
+    "Local: "+a.local+"\n"+
+    "Colaborador: "+a.nomeFuncionario+"\n"+
+    "Cargo: "+cargoExibicao(a.cargoFuncionario)+"\n"+
+    "Matrícula: "+a.matricula+"\n"+
+    "Como estou: "+(humor ? humor.n+"/10 ("+humor.texto+")" : a.humor+"/10")+"\n"+
+    "Data/Hora: "+dataHora(a.finalizadoEm)+"\n\n"+
+    "O PDF foi salvo no aparelho. Anexe o arquivo a este e-mail.";
+  location.href =
+    "mailto:?subject="+encodeURIComponent("Laudo de Vistoria - "+a.tipo)+
+    "&body="+encodeURIComponent(corpo);
+}
+/* =========================================================
+   AGENDA, AÇÕES CORRETIVAS, CHECKLISTS, LOCAIS E RELATÓRIOS
+   ========================================================= */
+function renderAgenda(){
+  setWide(true);
+  setTitle("📅 Agenda");
+  appContent.innerHTML = `
+    <div class="content">
+      <div class="card">
+        <h3>Agendar Vistoria</h3>
+        <div class="grid">
+          <input id="agendaTipo" placeholder="Tipo de vistoria">
+          <input id="agendaLocal" placeholder="Local / Setor">
+          <input id="agendaData" type="date">
+          <input id="agendaResponsavel" placeholder="Responsável">
+        </div>
+        <button class="btn full" onclick="adicionarAgenda()">Agendar</button>
+      </div>
+      <div class="card">
+        <h3>Próximas Vistorias</h3>
+        ${
+          db.agenda.length===0
+          ? `<p class="muted">Nenhum agendamento cadastrado.</p>`
+          : db.agenda.slice().reverse().map(a=>`
+            <div class="list-row">
+              <div>
+                <b>${esc(a.tipo)}</b>
+                <div class="muted">📍 ${esc(a.local)} · 📅 ${esc(a.data)} · 👤 ${esc(a.responsavel)}</div>
+              </div>
+              <button class="trash" onclick="excluirAgenda('${a.id}')">🗑️</button>
+            </div>
+          `).join("")
+        }
+      </div>
+    </div>
+  `;
+}
+function adicionarAgenda(){
+  const tipo = document.getElementById("agendaTipo").value.trim();
+  const local = document.getElementById("agendaLocal").value.trim();
+  const data = document.getElementById("agendaData").value;
+  const responsavel = document.getElementById("agendaResponsavel").value.trim();
+  if(!tipo || !local || !data){
+    alert("Preencha tipo, local e data.");
+    return;
+  }
+  db.agenda.push({id:uid("agenda"),tipo,local,data,responsavel});
+  saveDB();
+  renderAgenda();
+}
+function excluirAgenda(id){
+  db.agenda = db.agenda.filter(a=>a.id!==id);
+  saveDB();
+  renderAgenda();
+}
+function renderAcoes(){
+  setWide(true);
+  setTitle("🛠️ Ações Corretivas");
+  appContent.innerHTML = `
+    <div class="content">
+      <div class="card">
+        <h3>Plano de Ações Corretivas</h3>
+        <p class="muted">Descreva a correção realizada, marque a ação como concluída e use o botão ao final para registrar data e hora e gerar o documento.</p>
+        ${
+          db.acoes.length===0
+          ? `<p class="muted">Nenhuma ação corretiva pendente.</p>`
+          : db.acoes.slice().reverse().map(a=>`
+            <article class="correction-entry">
+              <div class="record-head">
+                <div>
+                  <b>${esc(a.titulo)}</b>
+                  <p class="muted">📍 ${esc(a.local)} · Identificada em ${esc(dataHora(a.criadoEm))}</p>
+                </div>
+                ${a.corrigidaEm ? `<span class="badge ok">Correção salva</span>` : `<span class="badge warn">Pendente</span>`}
+              </div>
+              <p><b>Não conformidade:</b> ${esc(a.descricao)}</p>
+              <div class="form-group" style="margin-top:10px">
+                <label for="correcao_${a.id}">Correção realizada</label>
+                <textarea class="correction-note" id="correcao_${a.id}"
+                  placeholder="Descreva o que foi corrigido..."
+                  oninput="atualizarCorrecao('${a.id}',this.value)">${esc(a.correcao||"")}</textarea>
+              </div>
+              <label style="margin-top:8px;display:block"><b>Status</b></label>
+              <select onchange="alterarAcao('${a.id}',this.value)">
+                <option ${a.status==="Aberta"?"selected":""}>Aberta</option>
+                <option ${a.status==="Em Andamento"?"selected":""}>Em Andamento</option>
+                <option ${a.status==="Concluída"?"selected":""}>Concluída</option>
+              </select>
+              ${a.corrigidaEm ? `
+                <p class="muted" style="margin-top:8px">✅ Correção registrada em ${esc(dataHora(a.corrigidaEm))}</p>
+                <button class="btn secondary" style="margin-top:8px" onclick="abrirDocumentoCorrecoes('${a.id}')">Ver documento da correção</button>
+              ` : `<p class="muted" style="margin-top:8px">A data e a hora serão registradas ao salvar a correção abaixo.</p>`}
+            </article>
+          `).join("")
+        }
+        <div class="report-actions no-print">
+          <button class="btn green" style="width:100%" onclick="salvarCorrecoesEGerarDocumento()">💾 Salvar correções e gerar documento</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+function atualizarCorrecao(id,valor){
+  const acao = db.acoes.find(a=>a.id===id);
+  if(acao) acao.correcao = valor;
+}
+function alterarAcao(id,status){
+  const acao = db.acoes.find(a=>a.id===id);
+  if(acao){
+    acao.status = status;
+    saveDB();
+  }
+}
+function salvarCorrecoesEGerarDocumento(){
+  const prontas = db.acoes.filter(a=>
+    a.status==="Concluída" && String(a.correcao||"").trim().length>0
+  );
+  if(!prontas.length){
+    alert("Para gerar o documento, descreva a correção realizada e marque a ação como Concluída.");
+    return;
+  }
+  const agora = new Date().toISOString();
+  prontas.forEach(a=>{
+    if(!a.corrigidaEm) a.corrigidaEm = agora;
+  });
+  if(!saveDB()) return;
+  abrirDocumentoCorrecoes(prontas.map(a=>a.id));
+}
+function abrirDocumentoCorrecoes(identificadores){
+  if(!authState.ready) return;
+  currentView="documento-correcao";
+  const ids = Array.isArray(identificadores) ? identificadores : [identificadores];
+  const correcoes = ids.map(id=>db.acoes.find(a=>a.id===id)).filter(a=>a && a.corrigidaEm);
+  if(!correcoes.length){
+    alert("Nenhuma correção salva para gerar o documento.");
+    return;
+  }
+  setWide(true);
+  setTitle("📄 Documento de Correção");
+  appContent.innerHTML = `
+    <div class="header no-print">
+      <h1>📄 Documento de Correção</h1>
+      <p>Registro das ações corretivas concluídas</p>
+    </div>
+    <div class="content report-document">
+      <div class="report-print-title">
+        <h1>Documento de Ação Corretiva</h1>
+        <p>Auditor Pró · Registro de correção de não conformidade</p>
+      </div>
+      <div class="card report-meta">
+        <h2>Comprovante de Correção</h2>
+        <p>Documento gerado em: <b>${esc(dataHora(new Date()))}</b></p>
+        <p>Total de ações registradas: <b>${correcoes.length}</b></p>
+      </div>
+      ${correcoes.map((a,index)=>{
+        const origem = db.auditorias.find(v=>v.id===a.auditoriaId);
+        return `
+          <article class="card correction-entry report-record">
+            <h3>Ação ${index+1}: ${esc(a.titulo)}</h3>
+            <div class="signature">
+              <div><span class="muted">Local / Setor</span><br><b>${esc(a.local)}</b></div>
+              <div><span class="muted">Status</span><br><b>${esc(a.status)}</b></div>
+              <div><span class="muted">Correção realizada em</span><br><b>${esc(dataHora(a.corrigidaEm))}</b></div>
+              ${origem ? `<div><span class="muted">Vistoria de origem</span><br><b>${esc(origem.tipo)}</b><br><span class="muted">${esc(dataHora(origem.finalizadoEm))}</span></div>` : ""}
+            </div>
+            <p style="margin-top:12px"><b>Não conformidade identificada:</b><br><span style="white-space:pre-wrap">${esc(a.descricao)}</span></p>
+            <p style="margin-top:12px"><b>Correção realizada:</b><br><span style="white-space:pre-wrap">${esc(a.correcao)}</span></p>
+          </article>
+        `;
+      }).join("")}
+      <div class="report-actions no-print">
+        <button class="btn green" onclick="salvarDocumentoCorrecaoPDF()">💾 Salvar documento em PDF</button>
+        <button class="btn secondary" onclick="navigate('acoes')">← Voltar às Ações</button>
+      </div>
+    </div>
+  `;
+}
+async function salvarDocumentoCorrecaoPDF(){
+  if(usaImpressaoNativa()){ window.print(); return; }
+  const botoes=document.querySelectorAll(".report-actions button");
+  botoes.forEach(b=>b.disabled=true);
+  try{
+    const pdf=await gerarPDFDoRelatorio();
+    const nome="correcao-"+new Date().toISOString().slice(0,10)+".pdf";
+    const arquivo=new File([pdf],nome,{type:"application/pdf"});
+    let compartilhado=false;
+    if(navigator.share && navigator.canShare && navigator.canShare({files:[arquivo]})){
+      try{ await navigator.share({files:[arquivo],title:"Documento de Correção"}); compartilhado=true; }
+      catch(error){ if(error.name==="AbortError") compartilhado=true; }
+    }
+    if(!compartilhado) baixarArquivo(nome,arquivo);
+  }catch(error){
+    alert("Não foi possível gerar o PDF. Confira a internet e tente novamente.");
+  }finally{
+    botoes.forEach(b=>b.disabled=false);
+  }
+}
+function renderChecklists(){
+  setWide(true);
+  setTitle("📝 Checklists");
+  appContent.innerHTML = `
+    <div class="content">
+      <div class="card">
+        <h3>Novo Checklist / Modelo</h3>
+        <input id="novoChecklist" placeholder="Nome do checklist">
+        <button class="btn full" onclick="adicionarChecklist()">Salvar Checklist</button>
+      </div>
+      <div class="card">
+        ${db.checklists.map(c=>`
+          <div class="list-row">
+            <b>${esc(c.nome)}</b>
+            ${
+              c.id.startsWith("chk_")
+              ? `<span class="badge">Padrão</span>`
+              : `<button class="trash" onclick="excluirChecklist('${c.id}')">🗑️</button>`
+            }
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  `;
+}
+function adicionarChecklist(){
+  const nome = document.getElementById("novoChecklist").value.trim();
+  if(!nome) return;
+  db.checklists.push({id:uid("checklist"),nome});
+  saveDB();
+  renderChecklists();
+}
+function excluirChecklist(id){
+  db.checklists = db.checklists.filter(c=>c.id!==id);
+  saveDB();
+  renderChecklists();
+}
+function renderLocais(){
+  setWide(true);
+  setTitle("🏢 Locais / Setores");
+  appContent.innerHTML = `
+    <div class="content">
+      <div class="card">
+        <h3>Novo Local ou Setor</h3>
+        <input id="novoLocal" placeholder="Digite o local ou setor">
+        <button class="btn full" onclick="adicionarLocal()">Salvar Local</button>
+      </div>
+      <div class="card">
+        ${db.locais.map((local,index)=>`
+          <div class="list-row">
+            <span>🏢 ${esc(local)}</span>
+            <button class="trash" onclick="excluirLocal(${index})">🗑️</button>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  `;
+}
+function adicionarLocal(){
+  const local = document.getElementById("novoLocal").value.trim();
+  if(!local) return;
+  if(!db.locais.includes(local)) db.locais.push(local);
+  saveDB();
+  renderLocais();
+}
+function excluirLocal(index){
+  db.locais.splice(index,1);
+  saveDB();
+  renderLocais();
+}
+function renderRelatorios(){
+  setWide(true);
+  setTitle("📈 Relatórios");
+  appContent.innerHTML = `
+    <div class="content">
+      <div class="card">
+        <h3>Central de Laudos</h3>
+        <p class="muted">
+          Acesse qualquer vistoria concluída para visualizar o laudo completo antes de salvar em PDF ou enviar por WhatsApp e E-mail.
+        </p>
+        <button class="btn full" onclick="navigate('auditorias')">
+          Ver Laudos Concluídos
+        </button>
+      </div>
+    </div>
+  `;
+}
+/* =========================================================
+   EQUIPE E PERMISSÕES (SEM CAIXA DE TEXTO EXTRA DE CARGO)
+   ========================================================= */
+function cargoExibicao(cargo){
+  const antigos = {
+    "Supervisor / Gestor":"Supervisor",
+    "Auditor / Vistoriador":"Auditor",
+    "Responsável por Ações":"Coordenador"
+  };
+  return antigos[cargo] || cargo;
+}
+async function renderEquipe(){
+  if(!authState.ready) return;
+  setWide(true);
+  setTitle("Equipe e Permissões");
+  if(!ehGerente()){
+    const p=authState.profile;
+    appContent.innerHTML=`<div class="content"><h2>Meu cadastro</h2><div class="signature">
+      <div><span class="muted">Nome</span><br><b>${esc(p.nome)}</b></div>
+      <div><span class="muted">Matrícula</span><br><b>${esc(p.matricula || "Aguardando gerente")}</b></div>
+      <div><span class="muted">Cargo</span><br><b>${esc(p.cargo)}</b></div>
+      <div><span class="muted">Emissão de laudos</span><br><b>${p.pode_laudo?"Autorizada":"Bloqueada"}</b></div>
+      </div><p class="muted" style="margin-top:18px">Somente o gerente pode alterar o cadastro e as permissões. A senha pode ser redefinida pela tela de acesso.</p></div>`;
+    return;
+  }
+  const epoch=authState.epoch;
+  appContent.innerHTML=`<div class="content"><p class="muted">Carregando contas da equipe...</p></div>`;
+  try{
+    const {data,error}=await authState.client.from(PROFILE_TABLE).select("*").order("nome").limit(1000);
+    if(error) throw error;
+    if(epoch!==authState.epoch || currentView!=="equipe") return;
+    managerProfiles=data || [];
+    const cargos=["Gerente Administrador","Supervisor","Gestor","Auditor","Vistoriador","Funcionário Autorizado","Coordenador"];
+    appContent.innerHTML=`<div class="content">
+      <h2>Contas e permissões</h2>
+      <p class="muted" style="margin-top:8px">Crie o e-mail e a senha em Authentication → Users no painel Supabase. A conta aparecerá abaixo. O cargo é descritivo; o campo Tipo de acesso determina quem pode ver a equipe inteira.</p>
+      <div class="actions"><a class="btn secondary" href="https://supabase.com/dashboard/project/tsafmxsvzlfdrkdcdafw/auth/users" target="_blank" rel="noopener">Abrir cadastro de usuários no Supabase</a><button class="btn secondary" onclick="renderEquipe()">Atualizar lista</button></div>
+      ${managerProfiles.map(p=>{
+        const propria=p.id===authState.user.id;
+        return `<form class="team-form" onsubmit="salvarPerfilEquipe(event,'${esc(p.id)}')">
+          <h3 style="margin-bottom:10px">${esc(p.email)}${propria?" (sua conta)":""}</h3>
+          <div class="grid">
+            <div class="form-group"><label>Nome completo</label><input name="nome" value="${esc(p.nome)}" maxlength="120" required></div>
+            <div class="form-group"><label>Matrícula</label><input name="matricula" value="${esc(p.matricula)}" maxlength="40" required></div>
+            <div class="form-group"><label>Cargo</label><select name="cargo">${cargos.map(c=>`<option ${p.cargo===c?"selected":""}>${esc(c)}</option>`).join("")}</select></div>
+            <div class="form-group"><label>Tipo de acesso</label><select name="acesso" ${propria?"disabled":""}><option value="funcionario" ${p.acesso==="funcionario"?"selected":""}>Funcionário: somente próprias vistorias</option><option value="gerente" ${p.acesso==="gerente"?"selected":""}>Gerente: todas as vistorias</option></select></div>
+          </div>
+          <div class="team-options"><label><input name="ativo" type="checkbox" ${p.ativo?"checked":""} ${propria?"disabled":""}>Conta ativa</label><label><input name="pode_laudo" type="checkbox" ${p.pode_laudo?"checked":""}>Pode emitir laudos</label></div>
+          <button class="btn" style="margin-top:12px" type="submit">Salvar cadastro e permissões</button>
+        </form>`;
+      }).join("")}
+    </div>`;
+  }catch(error){
+    if(epoch===authState.epoch && currentView==="equipe") appContent.innerHTML=`<div class="content"><p class="muted">Não foi possível carregar a equipe. Confira as políticas do Supabase.</p><button class="btn secondary full" onclick="renderEquipe()">Tentar novamente</button></div>`;
+  }
+}
+async function salvarPerfilEquipe(event,id){
+  event.preventDefault();
+  if(!ehGerente()) return;
+  const epoch=authState.epoch;
+  const form=event.target;
+  const botao=form.querySelector('button[type="submit"]');
+  const dados=new FormData(form);
+  const propria=id===authState.user.id;
+  const perfil={
+    nome:String(dados.get("nome")||"").trim(),
+    matricula:String(dados.get("matricula")||"").trim(),
+    cargo:String(dados.get("cargo")||"Vistoriador"),
+    acesso:propria?"gerente":String(dados.get("acesso")),
+    ativo:propria || dados.has("ativo"),
+    pode_laudo:dados.has("pode_laudo")
+  };
+  if(!perfil.nome || !perfil.matricula) return;
+  botao.disabled=true;
+  try{
+    const {data,error}=await authState.client.from(PROFILE_TABLE).update(perfil).eq("id",id).select().single();
+    if(error) throw error;
+    if(epoch!==authState.epoch) return;
+    if(propria){authState.profile=data;aplicarPerfilAtual();saveDB();}
+    alert("Cadastro e permissões salvos no Supabase.");
+    renderEquipe();
+  }catch(error){if(epoch===authState.epoch) alert(error.code==="23505"?"Esta matrícula já está em uso.":"Não foi possível salvar. Verifique suas permissões e a conexão.");}
+  finally{botao.disabled=false;}
+}
+async function renderGerencial(pagina=managerPage){
+  if(!ehGerente()) return;
+  const epoch=authState.epoch;
+  const paginaSolicitada=Math.max(0,Number(pagina)||0);
+  setWide(true);
+  setTitle("Vistorias da equipe");
+  appContent.innerHTML=`<div class="content"><p class="muted">Buscando vistorias sincronizadas da equipe...</p></div>`;
+  try{
+    const [contas,perfis]=await Promise.all([
+      authState.client.from(CLOUD_TABLE).select("owner_id,dados,updated_at").order("owner_id").range(paginaSolicitada*20,paginaSolicitada*20+19),
+      authState.client.from(PROFILE_TABLE).select("id,nome,email").order("nome").limit(1000)
+    ]);
+    if(contas.error || perfis.error) throw contas.error || perfis.error;
+    if(epoch!==authState.epoch || currentView!=="gerencial") return;
+    managerRows=(contas.data || []).map(conta=>({...conta,dados:normalizarDB(conta.dados)}));
+    managerProfiles=perfis.data || [];
+    managerPage=paginaSolicitada;
+    appContent.innerHTML=`<div class="content">
+      <div class="manager-toolbar"><div><h2>Vistorias de todos os funcionários</h2><p class="muted">Consulta dos registros enviados à nuvem. As alterações locais ainda não sincronizadas não aparecem aqui.</p></div><button class="btn secondary" onclick="renderGerencial()">Atualizar</button></div>
+      ${managerRows.length?managerRows.map(conta=>{
+        const perfil=managerProfiles.find(p=>p.id===conta.owner_id);
+        const auditorias=Array.isArray(conta.dados.auditorias)?conta.dados.auditorias:[];
+        return `<section style="margin-top:22px"><h3>${esc(perfil?perfil.nome || perfil.email:conta.owner_id)}</h3><p class="muted">${esc(perfil?perfil.email:"")} · Último envio: ${esc(dataHora(conta.updated_at))}</p>
+          ${auditorias.length?auditorias.slice().reverse().map(a=>`<div class="manager-record"><div><b>${esc(a.tipo)}</b><p class="muted">${esc(a.local)} · ${esc(dataHora(a.finalizadoEm))} · ${esc(a.nomeFuncionario)}</p></div><button class="btn secondary" style="margin-top:8px" onclick="abrirLaudoGerencial('${esc(conta.owner_id)}','${esc(a.id)}')">Abrir laudo</button></div>`).join(""):`<p class="muted" style="margin-top:10px">Nenhuma vistoria concluída nesta conta.</p>`}
+        </section>`;
+      }).join(""):`<p class="muted">Nenhuma conta sincronizada nesta página.</p>`}
+      <div class="actions"><button class="btn secondary" ${managerPage===0?"disabled":""} onclick="renderGerencial(${managerPage-1})">Anterior</button><span class="muted">Página ${managerPage+1} · até 20 contas</span><button class="btn secondary" ${managerRows.length<20?"disabled":""} onclick="renderGerencial(${managerPage+1})">Próxima</button></div>
+    </div>`;
+  }catch(error){
+    if(epoch===authState.epoch && currentView==="gerencial") appContent.innerHTML=`<div class="content"><p class="muted">Consulta indisponível. Confirme se sua conta está marcada como gerente no Supabase e se as políticas RLS foram aplicadas.</p><button class="btn secondary full" onclick="renderGerencial()">Tentar novamente</button></div>`;
+  }
+}
+function abrirLaudoGerencial(ownerId,id){
+  if(!ehGerente()) return;
+  const conta=managerRows.find(r=>r.owner_id===ownerId);
+  const auditoria=conta && conta.dados.auditorias.find(a=>a.id===id);
+  if(!auditoria) return;
+  relatorioExterno={ownerId,auditoria:clonar(auditoria)};
+  abrirRelatorio(id);
+}
+function obterAuditoriaRelatorio(id){
+  if(relatorioExterno && ehGerente() && relatorioExterno.auditoria.id===id) return relatorioExterno.auditoria;
+  return db.auditorias.find(a=>a.id===id);
+}
+function voltarDoRelatorio(){navigate(relatorioExterno?"gerencial":"auditorias");}
+/* =========================================================
+   CONFIGURAÇÕES (FONTE, MODO ESCURO E BACKUP)
+   ========================================================= */
+function renderConfig(){
+  if(!authState.ready) return;
+  setWide(false);
+  setTitle("⚙️ Configurações");
+  appContent.innerHTML = `
+    <div class="content">
+      <div class="card">
+        <h3>Conta e sincronização</h3>
+        <p class="muted">${esc(authState.user.email)} · ${ehGerente()?"Gerente":"Funcionário"}</p>
+        <p class="muted">${syncMeta.pending?"Há alterações locais aguardando envio.":"Nenhuma alteração local pendente."} Sua conta tem uma cópia separada neste aparelho. Para entrar, é necessária conexão com a internet.</p>
+        ${syncMeta.conflict?`<div class="sync-conflict"><b>Outra versão foi salva em outro aparelho.</b><p class="muted">Exporte seu backup local e só depois carregue a versão da nuvem. O app não sobrescreve uma versão diferente automaticamente.</p></div>`:""}
+        <div class="actions"><button class="btn secondary" onclick="sincronizarAgora()">Tentar enviar agora</button><button class="btn secondary" onclick="usarVersaoNuvem()">Carregar versão da nuvem</button></div>
+      </div>
+      <div class="card">
+        <h3>Aparência do Aplicativo</h3>
+        <div class="form-group">
+          <label>Tamanho da fonte: <span id="fonteValor">${db.configuracoes.fonte}px</span></label>
+          <input type="range" min="14" max="22" step="1"
+                 value="${db.configuracoes.fonte}"
+                 oninput="alterarFonte(this.value)">
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+          <input type="checkbox"
+                 ${db.configuracoes.escuro?"checked":""}
+                 style="width:auto"
+                 onchange="alternarModoEscuro(this.checked)">
+          🌙 Ativar Modo Escuro
+        </label>
+      </div>
+      <div class="card">
+        <h3>Backup dos Dados</h3>
+        <p class="muted">
+          O backup contém somente os dados desta conta. Exporte antes de substituir arquivos, trocar de endereço do site ou resolver um conflito de sincronização.
+        </p>
+        <div class="actions">
+          <button class="btn" onclick="exportarDados()">⬇️ Exportar backup (.json)</button>
+          <button class="btn secondary" onclick="document.getElementById('backupInput').click()">⬆️ Restaurar backup</button>
+        </div>
+      </div>
+      ${ehGerente() ? `
+        <div class="card no-print">
+          <h3>Preparação do Android</h3>
+          <p class="muted">Baixe os arquivos públicos de instalação em um único ZIP. Este pacote prepara o site para o PWABuilder; ele ainda não é um APK e não inclui dados de contas ou vistorias.</p>
+          <button class="btn full" onclick="baixarPacotePWA(this)">Baixar arquivos de instalação (.zip)</button>
+          <button class="btn secondary full" onclick="verificarPublicacaoPWA(this)">Verificar arquivos publicados</button>
+          <div id="pwaPublicationStatus" class="muted" style="margin-top:12px" role="status" aria-live="polite"></div>
+          <details style="margin-top:14px;font-size:13px;line-height:1.6">
+            <summary style="cursor:pointer;font-weight:700">Como publicar os arquivos no GitHub</summary>
+            <ol style="padding-left:20px;margin-top:10px">
+              <li>Extraia o ZIP no computador. Ele contém manifest.json, sw.js e três imagens PNG.</li>
+              <li>No repositório auditor-pro, abra Add file → Upload files.</li>
+              <li>Envie os cinco arquivos extraídos para a mesma pasta do index.html. Não envie o ZIP fechado e não exclua o index.html.</li>
+              <li>Clique em Commit changes, aguarde a publicação do GitHub Pages e volte para Verificar arquivos publicados.</li>
+            </ol>
+          </details>
+          <div class="actions"><a class="btn secondary" href="https://github.com/caioana63-del/auditor-pro/upload/main" target="_blank" rel="noopener">Enviar arquivos no GitHub</a><a class="btn secondary" href="https://www.pwabuilder.com/" target="_blank" rel="noopener">Abrir PWABuilder</a></div>
+          <p class="muted" style="margin-top:12px">No PWABuilder, informe o endereço público do site, não o endereço do repositório. Esta checagem confirma os arquivos básicos; a geração do APK e a assinatura são etapas posteriores.</p>
+        </div>
+        <div class="card">
+          <h3>Dados anteriores ao login</h3>
+          <p class="muted">A antiga base compartilhada não é atribuída automaticamente a um funcionário. A base antiga do Supabase continua no painel do proprietário. Importe um backup somente depois de conferir a quem pertencem as vistorias.</p>
+          <button class="btn secondary full" onclick="exportarBaseLegada()">Exportar base local antiga deste navegador</button>
+        </div>` : ""}
+      <div class="card no-print">
+        <h3>Limpeza dos meus dados</h3>
+        <p class="muted">Apaga os registros desta conta e sincroniza a limpeza. PDFs já enviados ao Storage não são apagados.</p>
+        <button class="btn red full" onclick="resetarDados()">
+          Apagar meus registros
+        </button>
+      </div>
+    </div>
+  `;
+}
+async function sincronizarAgora(){
+  if(syncMeta.conflict){alert("Exporte o backup e resolva o conflito antes de enviar novamente.");return;}
+  const ok=await sincronizarConta();
+  if(authState.ready && currentView==="config") renderConfig();
+  if(!ok && syncMeta.pending) alert("O envio continua pendente. Confira a internet e as políticas do Supabase. Seus dados continuam neste aparelho.");
+}
+function alterarFonte(valor){
+  db.configuracoes.fonte = Number(valor);
+  document.getElementById("fonteValor").textContent = valor+"px";
+  applySettings();
+  saveDB();
+}
+function alternarModoEscuro(ativo){
+  db.configuracoes.escuro = ativo;
+  applySettings();
+  saveDB();
+}
+function resetarDados(){
+  if(confirm("Apagar todas as suas vistorias, ações e agendamentos, inclusive na nuvem? Exporte um backup antes.")){
+    const anterior=db;
+    db=clonar(defaultDB);
+    aplicarPerfilAtual();
+    if(!saveDB()){db=anterior;return;}
+    renderConfig();
+  }
+}
+function exportarDados(){
+  if(!authState.ready) return;
+  const nome = "auditor-pro-backup-"+new Date().toISOString().slice(0,10)+".json";
+  baixarArquivo(nome, JSON.stringify(db,null,2), "application/json");
+}
+function importarDados(input){
+  if(!authState.ready) return;
+  const file = input.files && input.files[0];
+  if(!file) return;
+  const epoch=authState.epoch;
+  const reader = new FileReader();
+  reader.onload = function(e){
+    try{
+      const dados = JSON.parse(e.target.result);
+      if(!dados || !Array.isArray(dados.auditorias)) throw new Error("inválido");
+      if(!authState.ready || epoch!==authState.epoch) return;
+      if(!ehGerente() && dados.contaId!==authState.user.id){alert("Este backup não pertence à sua conta. Peça ao gerente a migração dos dados antigos.");return;}
+      if(!confirm("Substituir os dados da sua conta pelo backup ("+dados.auditorias.length+" auditoria(s)) e enviar à nuvem?")) return;
+      const antes=db;
+      db = {
+        ...clonar(defaultDB),
+        ...dados,
+        historicoDescricoes:[],
+        descricoes:[],
+        configuracoes:{...defaultDB.configuracoes, ...(dados.configuracoes||{})}
+      };
+      db=normalizarDB(db);
+      aplicarPerfilAtual();
+      if(!saveDB()){db=antes;return;}
+      applySettings();
+      alert("Backup restaurado com sucesso!");
+      renderConfig();
+    }catch(err){
+      alert("Arquivo de backup inválido.");
+    }
+  };
+  reader.readAsText(file);
+  input.value = "";
+}
+/* =========================================================
+   UTILITÁRIOS DE DOWNLOAD
+   ========================================================= */
+function baixarArquivo(nome, conteudo, tipo){
+  const blob = conteudo instanceof Blob ? conteudo : new Blob([conteudo],{type:tipo||"text/plain"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nome;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); },1500);
+}
+function dataURLParaBlob(dataURL){
+  const partes = dataURL.split(",");
+  const mime = (partes[0].match(/:(.*?);/)||[])[1] || "image/png";
+  const bin = atob(partes[1]);
+  const arr = new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr],{type:mime});
+}
+/* =========================================================
+   INSTALAÇÃO NO CELULAR (PWA) — ANDROID E iOS
+   ========================================================= */
+const pwaEstado = { verificado:false, manifestExterno:false, swArquivo:false, swAtivo:false };
+const MANIFEST_EXTERNO = JSON.stringify({
+  id:"./",
+  name:"Auditor Pró — Vistorias e Laudos",
+  short_name:"Auditor Pró",
+  description:"Vistorias fotográficas, checklists e laudos com data e hora.",
+  lang:"pt-BR",
+  start_url:"./",
+  scope:"./",
+  display:"standalone",
+  orientation:"portrait",
+  background_color:"#0f172a",
+  theme_color:"#2563eb",
+  icons:[
+    {src:"./icon-192.png",sizes:"192x192",type:"image/png",purpose:"any"},
+    {src:"./icon-512.png",sizes:"512x512",type:"image/png",purpose:"any"},
+    {src:"./icon-512.png",sizes:"512x512",type:"image/png",purpose:"maskable"}
+  ]
+},null,2);
+const SW_CODIGO = `/* Auditor Pro - cache da interface.
+   Login e sincronizacao ainda exigem internet.
+   Coloque este arquivo na mesma pasta do index.html. */
+const CACHE_PREFIX = "auditor-pro-" + new URL(self.registration.scope).pathname + "-";
+const CACHE = CACHE_PREFIX + "v2";
+const ARQUIVOS = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
+const CAMINHOS = new Set(ARQUIVOS.map((arquivo) => new URL(arquivo, self.registration.scope).pathname));
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE)
+      .then((cache) => Promise.all(ARQUIVOS.map((url) => cache.add(url).catch(() => null))))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((chaves) => Promise.all(chaves.filter((c) => c.startsWith(CACHE_PREFIX) && c !== CACHE).map((c) => caches.delete(c))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin || url.search || !CAMINHOS.has(url.pathname)) return;
+  event.respondWith(
+    fetch(req).then((resposta) => {
+      if (resposta && resposta.ok) {
+        const copia = resposta.clone();
+        caches.open(CACHE).then((cache) => cache.put(req, copia));
+      }
+      return resposta;
+    }).catch(async () => {
+      const cache = await caches.open(CACHE);
+      const salvo = await cache.match(req, { ignoreSearch: true });
+      if (salvo) return salvo;
+      if (req.mode === "navigate") {
+        return (await cache.match("./index.html")) || (await cache.match("./")) || Response.error();
+      }
+      return Response.error();
+    })
+  );
+});
+`;
+function infoDispositivo(){
+  const ua = navigator.userAgent || "";
+  const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
+  const android = /Android/i.test(ua);
+  const nativo = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform==="function" && window.Capacitor.isNativePlatform());
+  const standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone===true || nativo;
+  const online = /^https?:$/.test(location.protocol);
+  const prompt = !!(window.__pwa && window.__pwa.prompt);
+  const instalouAgora = !!(window.__pwa && window.__pwa.instalado);
+  return {ios,android,standalone,nativo,online,prompt,instalouAgora,celular:ios||android};
+}
+async function existeArquivo(caminho,tipoEsperado){
+  try{
+    const r = await fetch(caminho,{cache:"no-store"});
+    if(!r.ok) return false;
+    const ct = (r.headers.get("content-type")||"").toLowerCase();
+    if(ct.includes("text/html")) return false;
+    if(tipoEsperado && ct && !ct.includes(tipoEsperado)) return false;
+    return true;
+  }catch(e){
+    return false;
+  }
+}
+async function iniciarPWA(){
+  const online = /^https?:$/.test(location.protocol);
+  if(!online){
+    pwaEstado.verificado = true;
+    atualizarVisaoInstalar();
+    return;
+  }
+  pwaEstado.manifestExterno = await existeArquivo("./manifest.json","json");
+  if(!pwaEstado.manifestExterno && window.__pwa && window.__pwa.manifestInline){
+    const inline = window.__pwa.manifestInline();
+    if(inline) document.getElementById("manifestLink").setAttribute("href",inline);
+  }
+  if("serviceWorker" in navigator){
+    pwaEstado.swArquivo = await existeArquivo("./sw.js","javascript");
+    if(pwaEstado.swArquivo){
+      try{
+        await navigator.serviceWorker.register("./sw.js");
+        pwaEstado.swAtivo = true;
+      }catch(e){
+        pwaEstado.swAtivo = false;
+      }
+    }
+  }
+  pwaEstado.verificado = true;
+  atualizarVisaoInstalar();
+}
+function atualizarVisaoInstalar(){
+  if(!authState.ready) return;
+  if(currentView==="instalar") renderInstalar();
+  else if(currentView==="painel" && !dadosAuditoria) renderPainel();
+}
+document.addEventListener("pwa:atualizou",atualizarVisaoInstalar);
+async function instalarAgora(){
+  const p = window.__pwa && window.__pwa.prompt;
+  if(!p){
+    navigate("instalar");
+    return;
+  }
+  try{
+    p.prompt();
+    const escolha = await p.userChoice;
+    if(escolha && escolha.outcome==="accepted") window.__pwa.instalado = true;
+  }catch(e){}
+  window.__pwa.prompt = null;
+  navigate("instalar");
+}
+function copiarLink(){
+  const link = location.href;
+  const ok = ()=>alert("Link copiado! Envie para você mesmo pelo WhatsApp e abra no celular.");
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(link).then(ok).catch(()=>prompt("Copie o link:",link));
+  }else{
+    prompt("Copie o link:",link);
+  }
+}
+function baixarManifest(){ baixarArquivo("manifest.json",MANIFEST_EXTERNO,"application/json"); }
+function baixarSW(){ baixarArquivo("sw.js",SW_CODIGO,"text/javascript"); }
+function baixarIcone(tamanho){
+  const icones = window.__pwa && window.__pwa.icones;
+  if(!icones){ alert("Não foi possível gerar o ícone neste navegador."); return; }
+  const dataURL = tamanho===512 ? icones.i512 : icones.i192;
+  baixarArquivo("icon-"+tamanho+".png",dataURLParaBlob(dataURL));
+}
+function baixarTodosArquivos(){
+  baixarManifest();
+  setTimeout(baixarSW,500);
+  setTimeout(()=>baixarIcone(192),1000);
+  setTimeout(()=>baixarIcone(512),1500);
+}
+const ARQUIVOS_PUBLICACAO_PWA = ["manifest.json","sw.js","icon-192.png","icon-512.png","apple-touch-icon.png"];
+async function baixarPacotePWA(botao){
+  if(!ehGerente()) return;
+  const epoch=authState.epoch;
+  const area=document.getElementById("pwaPublicationStatus");
+  const rotulo=botao.textContent;
+  botao.disabled=true;
+  botao.textContent="Preparando arquivos...";
+  if(area) area.textContent="Gerando manifesto e ícones públicos. Nenhuma vistoria será incluída.";
+  try{
+    const icones=window.__pwa && window.__pwa.icones;
+    if(!icones) throw new Error("Não foi possível gerar os ícones. Reabra o app no Chrome, Edge ou Safari atualizado.");
+    await carregarBiblioteca("https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js");
+    if(epoch!==authState.epoch || !ehGerente()) return;
+    const zip=new window.JSZip();
+    // Apenas arquivos estaticos: nunca serializar a pagina renderizada ou o banco local.
+    zip.file("manifest.json",MANIFEST_EXTERNO);
+    zip.file("sw.js",SW_CODIGO);
+    zip.file("icon-192.png",icones.i192.split(",")[1],{base64:true,compression:"STORE"});
+    zip.file("icon-512.png",icones.i512.split(",")[1],{base64:true,compression:"STORE"});
+    zip.file("apple-touch-icon.png",icones.i180.split(",")[1],{base64:true,compression:"STORE"});
+    const pacote=await zip.generateAsync({type:"blob",compression:"DEFLATE",compressionOptions:{level:6}});
+    const conferido=await window.JSZip.loadAsync(pacote,{checkCRC32:true});
+    if(Object.keys(conferido.files).length!==ARQUIVOS_PUBLICACAO_PWA.length || ARQUIVOS_PUBLICACAO_PWA.some(nome=>!conferido.file(nome))){
+      throw new Error("O pacote não passou na conferência de arquivos. Tente gerar novamente.");
+    }
+    if(epoch!==authState.epoch || !ehGerente()) return;
+    baixarArquivo("auditor-pro-arquivos-pwa.zip",pacote);
+    if(area && area.isConnected) area.textContent="ZIP preparado e download iniciado. Extraia e envie os cinco arquivos ao GitHub, junto do index.html. Este ZIP ainda não é um APK.";
+  }catch(error){
+    if(epoch===authState.epoch && area && area.isConnected) area.textContent=erroLegivel(error);
+  }finally{
+    botao.disabled=false;
+    botao.textContent=rotulo;
+  }
+}
+async function verificarPublicacaoPWA(botao){
+  if(!ehGerente()) return;
+  const area=document.getElementById("pwaPublicationStatus");
+  if(!area) return;
+  if(!/^https?:$/.test(location.protocol) || !navigator.onLine){
+    area.textContent="Abra o site publicado em HTTPS e conecte-se à internet antes de verificar.";
+    return;
+  }
+  const epoch=authState.epoch;
+  const base=new URL("./",location.href);
+  const rotulo=botao.textContent;
+  botao.disabled=true;
+  botao.textContent="Verificando...";
+  area.textContent="Consultando os cinco arquivos no endereço publicado...";
+  try{
+    const resultados=await Promise.all(ARQUIVOS_PUBLICACAO_PWA.map(async nome=>{
+      const url=new URL(nome,base);
+      const controller=new AbortController();
+      const limite=setTimeout(()=>controller.abort(),12000);
+      try{
+        const resposta=await fetch(url.href,{cache:"no-store",credentials:"omit",signal:controller.signal});
+        if(!resposta.ok) return {nome,url:url.href,ok:false};
+        const tipo=(resposta.headers.get("content-type") || "").toLowerCase();
+        if(tipo.includes("text/html")) return {nome,url:url.href,ok:false};
+        if(nome==="manifest.json"){
+          const manifesto=await resposta.json();
+          const inicio=new URL(manifesto.start_url,url);
+          const ok=!!(manifesto.name || manifesto.short_name)
+            && typeof manifesto.start_url==="string" && inicio.origin===base.origin
+            && inicio.pathname.startsWith(base.pathname)
+            && ["standalone","fullscreen","minimal-ui"].includes(manifesto.display)
+            && Array.isArray(manifesto.icons)
+            && manifesto.icons.some(icone=>icone.sizes==="192x192")
+            && manifesto.icons.some(icone=>icone.sizes==="512x512");
+          return {nome,url:url.href,ok};
+        }
+        if(nome.endsWith(".png")){
+          const bytes=await resposta.arrayBuffer();
+          const esperado=nome==="icon-512.png"?512:nome==="icon-192.png"?192:180;
+          const view=new DataView(bytes);
+          const ok=bytes.byteLength>=24 && view.getUint32(0)===0x89504e47
+            && view.getUint32(4)===0x0d0a1a0a && view.getUint32(16)===esperado && view.getUint32(20)===esperado;
+          return {nome,url:url.href,ok};
+        }
+        const texto=await resposta.text();
+        const javascript=tipo.includes("javascript") || tipo.includes("ecmascript");
+        return {nome,url:url.href,ok:javascript && (texto.includes('self.addEventListener("fetch"') || texto.includes("self.addEventListener('fetch'"))};
+      }catch(error){return {nome,url:url.href,ok:false};}
+      finally{clearTimeout(limite);}
+    }));
+    if(epoch!==authState.epoch || !area.isConnected) return;
+    const completos=resultados.every(resultado=>resultado.ok);
+    area.innerHTML=`<b>${completos?"Arquivos básicos encontrados.":"Ainda há arquivos ausentes ou inválidos."}</b>
+      <ul style="margin-top:8px;list-style:none;padding:0">
+        ${resultados.map(resultado=>`<li style="margin-top:5px"><a href="${esc(resultado.url)}" target="_blank" rel="noopener" style="text-decoration:underline">${esc(resultado.nome)}</a>: ${resultado.ok?"encontrado e conferido":"verifique a publicação"}</li>`).join("")}
+      </ul>
+      <p style="margin-top:10px">${completos?"Agora abra o PWABuilder e informe este endereço:":"Envie os arquivos extraídos à mesma pasta do index.html e aguarde a publicação. Endereço consultado:"}<br><b>${esc(base.href)}</b></p>
+      <p style="margin-top:8px">Esta checagem não compila um APK nem valida a assinatura Android. A análise final é feita pelo PWABuilder.</p>`;
+    if(completos){
+      document.getElementById("manifestLink").href=new URL("manifest.json",base).href;
+      document.getElementById("appleIconLink").href=new URL("apple-touch-icon.png",base).href;
+      iniciarPWA();
+    }
+  }finally{
+    botao.disabled=false;
+    botao.textContent=rotulo;
+  }
+}
+function passos(lista){
+  return `<ol class="steps">${lista.map(p=>`<li><span class="step-num"></span><div>${p}</div></li>`).join("")}</ol>`;
+}
+function renderInstalar(){
+  setWide(true);
+  setTitle("📲 Instalar no Celular");
+  const d = infoDispositivo();
+  const icone = window.__pwa && window.__pwa.icones ? window.__pwa.icones.i192 : "";
+  /* ---------- STATUS ATUAL ---------- */
+  let status;
+  if(d.standalone){
+    status = {cor:"linear-gradient(135deg,#16a34a,#15803d)",ico:"✅",titulo:"Auditor Pró instalado!",
+        texto:"Você já está usando o Auditor Pró como aplicativo neste aparelho: tela cheia, ícone próprio, câmera e dados salvos localmente."};
+  }else if(d.instalouAgora){
+    status = {cor:"linear-gradient(135deg,#16a34a,#15803d)",ico:"🎉",titulo:"Instalação concluída",
+      texto:"Procure o ícone do Auditor Pró na tela inicial (ou na gaveta de aplicativos) e abra por ele."};
+  }else if(!d.online){
+    status = {cor:"linear-gradient(135deg,#d97706,#b45309)",ico:"⚠️",titulo:"Arquivo aberto localmente",
+      texto:"Você está abrindo o index.html direto do aparelho/computador. Para instalar como app, o Auditor Pró precisa estar em um link https. Siga o Passo 1 abaixo (leva uns 2 minutos)."};
+  }else if(d.prompt){
+    status = {cor:"linear-gradient(135deg,#2563eb,#1d4ed8)",ico:"📲",titulo:"Pronto para instalar",
+      texto:"Seu navegador aceita instalação direta. Toque no botão e confirme.",botao:true};
+  }else if(d.ios){
+    status = {cor:"linear-gradient(135deg,#2563eb,#1d4ed8)",ico:"",titulo:"iPhone / iPad detectado",
+      texto:"No Safari, toque em Compartilhar (ícone ⬆️ na barra inferior) e depois em “Adicionar à Tela de Início”. O passo a passo completo está logo abaixo."};
+  }else if(d.android){
+    status = {cor:"linear-gradient(135deg,#2563eb,#1d4ed8)",ico:"🤖",titulo:"Android detectado",
+      texto:"No Chrome, toque no menu ⋮ (canto superior direito) → “Adicionar à tela inicial” → “Instalar”. O passo a passo completo está logo abaixo."};
+  }else{
+    status = {cor:"linear-gradient(135deg,#2563eb,#1d4ed8)",ico:"💻",titulo:"Você está no computador",
+      texto:"Abra este mesmo link no celular (use o QR Code ou copie o link) para instalar no Android ou iPhone. No Chrome/Edge do computador também dá para instalar pelo ícone ⊕ na barra de endereço."};
+  }
+  const statusHTML = `
+    <div class="install-status" style="background:${status.cor}">
+      <div class="ico">${status.ico || `<img src="${icone}" alt="" style="width:40px;height:40px;border-radius:10px">`}</div>
+      <div style="flex:1">
+        <h2>${status.titulo}</h2>
+        <p>${status.texto}</p>
+        ${status.botao ? `<button class="btn big" onclick="instalarAgora()">📲 Instalar Auditor Pró agora</button>` : ""}
+      </div>
+    </div>`;
+  /* ---------- LINK / QR ---------- */
+  const linkHTML = d.online ? `
+    <div class="card">
+      <h3>🔗 Abrir este app no celular</h3>
+      <div class="qr-box">
+        <img src="https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=8&data=${encodeURIComponent(location.href)}" alt="QR Code do link">
+        <div style="flex:1;min-width:200px">
+          <div class="link-box">${esc(location.href)}</div>
+          <div class="actions">
+            <button class="btn secondary" onclick="copiarLink()">📋 Copiar link</button>
+            <a class="btn secondary" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent("Auditor Pró — abra este link no celular e instale: "+location.href)}">📱 Enviar pelo WhatsApp</a>
+          </div>
+          <p class="muted" style="margin-top:8px">Aponte a câmera do celular para o QR Code ou envie o link para você mesmo.</p>
+        </div>
+      </div>
+    </div>` : "";
+  /* ---------- PASSO 1: HOSPEDAR ---------- */
+  const passo1 = `
+    <div class="card">
+      <h3>Passo 1 — Colocar o Auditor Pró online (grátis) ${d.online ? `<span class="badge ok">✅ já está online</span>` : `<span class="badge warn">pendente</span>`}</h3>
+      <p class="muted">Um app só pode ser instalado a partir de um link <b>https</b>. Isso não exige programar nada:</p>
+      ${passos([
+        `Crie uma pasta no computador chamada <b>auditor-pro</b> e coloque dentro dela o arquivo <code>index.html</code> (e, se quiser, os arquivos extras do Passo 3).`,
+        `Acesse <b>app.netlify.com/drop</b> e <b>arraste a pasta</b> para a página. Em segundos ele gera um link do tipo <code>https://auditor-pro-xxxx.netlify.app</code>. (Crie a conta gratuita depois para o link não expirar.)`,
+        `Alternativas: <b>tiiny.host</b> (aceita só o arquivo index.html) ou <b>GitHub Pages</b>.`,
+        `Abra o link gerado no celular — e volte nesta tela de “Instalar no Celular” para concluir.`
+      ])}
+      <div class="actions">
+        <a class="btn" href="https://app.netlify.com/drop" target="_blank" rel="noopener">🌐 Abrir Netlify Drop</a>
+        <a class="btn secondary" href="https://tiiny.host" target="_blank" rel="noopener">Abrir tiiny.host</a>
+      </div>
+      <div class="tip">💡 <b>Teste rápido só no Android:</b> você pode mandar o index.html para você mesmo pelo WhatsApp e abrir no Chrome — mas assim ele não vira app instalado. Para instalar de verdade (e no iPhone), use um link online.</div>
+    </div>`;
+  /* ---------- PASSO 2: INSTALAR ---------- */
+  const passo2 = `
+    <div class="card">
+      <h3>Passo 2 — Instalar no celular (sem loja de apps)</h3>
+      <div class="grid" style="margin-top:10px">
+        <div class="card" style="margin:0;${d.android?"border-color:var(--primary)":""}">
+          <h3>🤖 Android (Chrome)</h3>
+          ${passos([
+            `Abra o link do Auditor Pró no <b>Chrome</b>.`,
+            `Toque no menu <b>⋮</b> (canto superior direito).`,
+            `Toque em <b>“Adicionar à tela inicial”</b> e escolha <b>“Instalar”</b> (não “Criar atalho”). Em alguns aparelhos aparece direto <b>“Instalar app”</b>.`,
+            `Confirme. O ícone do Auditor Pró aparece na tela inicial e abre em tela cheia, com câmera e dados salvos no aparelho.`
+          ])}
+          ${d.prompt ? `<button class="btn green full" onclick="instalarAgora()">📲 Instalar agora com 1 toque</button>` : ""}
+        </div>
+        <div class="card" style="margin:0;${d.ios?"border-color:var(--primary)":""}">
+          <h3>📱 iPhone / iPad (Safari)</h3>
+          ${passos([
+            `Abra o link do Auditor Pró no <b>Safari</b>.`,
+            `Toque no botão <b>Compartilhar</b> (quadrado com seta para cima ⬆️, na barra inferior).`,
+            `Role a lista e toque em <b>“Adicionar à Tela de Início”</b>.`,
+            `Toque em <b>“Adicionar”</b>. Pronto: o Auditor Pró abre em tela cheia como um app, com câmera e dados próprios.`
+          ])}
+          <p class="muted" style="margin-top:8px">No iPhone não existe .apk — este é o caminho oficial da Apple para testar um app web sem passar pela App Store.</p>
+        </div>
+      </div>
+      <div class="tip">⚠️ Os dados (vistorias e fotos) ficam salvos <b>dentro do app instalado</b>, separados do navegador. Se já fez testes no navegador, use <b>Configurações → Backup</b> para exportar e restaurar no app.</div>
+    </div>`;
+  /* ---------- PASSO 3: ARQUIVOS EXTRAS ---------- */
+  const statusArquivos = d.online && pwaEstado.verificado ? `
+    <div style="margin-top:12px">
+      <div class="file-row"><span><code>manifest.json</code> — nome, cores e ícone oficial do app</span><span class="badge ${pwaEstado.manifestExterno?"ok":"warn"}">${pwaEstado.manifestExterno?"✅ enviado":"⚪ não enviado (usando versão interna)"}</span></div>
+      <div class="file-row"><span><code>sw.js</code> — funcionar sem internet</span><span class="badge ${pwaEstado.swAtivo?"ok":"warn"}">${pwaEstado.swAtivo?"✅ modo offline ativo":"⚪ não enviado"}</span></div>
+    </div>` : "";
+  const passo3 = `
+    <div class="card">
+      <h3>Passo 3 (opcional) — Arquivos extras: ícone oficial, modo offline e .APK</h3>
+      <p class="muted">
+        O index.html sozinho já instala. Mas se você baixar estes 4 arquivos e enviá-los para a <b>mesma pasta</b> do index.html no seu site, o Auditor Pró ganha:
+        ✅ ícone oficial em qualquer aparelho · ✅ funciona <b>sem internet</b> (pátio, navio, área sem sinal) ·
+        ✅ botão “Instalar” automático no Android · ✅ permite gerar o <b>.apk</b> no PWABuilder.
+      </p>
+      <div class="file-row"><span><code>manifest.json</code></span><button class="btn secondary" onclick="baixarManifest()">⬇️ Baixar</button></div>
+      <div class="file-row"><span><code>sw.js</code></span><button class="btn secondary" onclick="baixarSW()">⬇️ Baixar</button></div>
+      <div class="file-row"><span><code>icon-192.png</code> ${icone?`<img src="${icone}" alt="" style="width:22px;height:22px;border-radius:5px;vertical-align:middle;margin-left:4px">`:""}</span><button class="btn secondary" onclick="baixarIcone(192)">⬇️ Baixar</button></div>
+      <div class="file-row"><span><code>icon-512.png</code></span><button class="btn secondary" onclick="baixarIcone(512)">⬇️ Baixar</button></div>
+      <button class="btn full" onclick="baixarTodosArquivos()">📦 Baixar os 4 arquivos</button>
+      ${statusArquivos}
+    </div>`;
+  /* ---------- APK ---------- */
+  const apk = `
+    <div class="card">
+      <h3>📦 Quer um arquivo .APK de verdade? (Android)</h3>
+      <p class="muted">Com o app online (Passo 1) e os arquivos extras enviados (Passo 3), o site gratuito <b>PWABuilder</b>, da Microsoft, empacota o Auditor Pró como um aplicativo Android:</p>
+      ${passos([
+        `Acesse <b>pwabuilder.com</b>, cole o link do seu Auditor Pró e clique em <b>Start</b>.`,
+        `Clique em <b>“Package for stores”</b> e, na seção <b>Android</b>, em <b>“Generate”</b> → <b>“Download”</b>.`,
+        `Descompacte o .zip: dentro há um <b>.apk</b> (para instalar direto no celular, ideal para testes) e um <b>.aab</b> (para publicar na Play Store).`,
+        `Envie o .apk para o celular (WhatsApp, Drive ou cabo), toque nele e permita <b>“instalar de fontes desconhecidas”</b>.`,
+        `Para a barra do navegador não aparecer dentro do app, envie também o arquivo <code>assetlinks.json</code> (que vem no .zip) para a pasta <code>/.well-known/</code> do seu site. Para testes, não é obrigatório.`
+      ])}
+      <div class="actions">
+        <a class="btn" href="https://www.pwabuilder.com" target="_blank" rel="noopener">🛠️ Abrir PWABuilder</a>
+      </div>
+      <div class="tip">🍎 <b>E no iPhone?</b> A Apple não permite instalar arquivos avulsos (.apk/.ipa). Para distribuir fora da “Tela de Início” seria preciso um Mac, conta Apple Developer (US$ 99/ano) e TestFlight — o PWABuilder também gera o projeto iOS para isso. Para testar agora, o Passo 2 é o caminho.</div>
+    </div>`;
+  appContent.innerHTML = `
+    <div class="header">
+      <h1>📲 Instalar no Celular</h1>
+      <p>Android e iPhone — sem loja de aplicativos, em poucos minutos</p>
+    </div>
+    <div class="content">
+      ${statusHTML}
+      ${linkHTML}
+      ${passo1}
+      ${passo2}
+      ${passo3}
+      ${apk}
+      <div class="card">
+        <h3>✅ O que funciona no app instalado</h3>
+        <p class="muted">
+          📷 Câmera e galeria com carimbo de data/hora · 💾 Dados salvos no aparelho (sem servidor) · 🌙 Modo escuro e tamanho de fonte ·
+          📄 Laudo em PDF pela opção “Salvar PDF” · 📱 Envio por WhatsApp e e-mail · 📴 Sem internet (com o arquivo sw.js do Passo 3).
+        </p>
+        <button class="btn secondary full" onclick="navigate('painel')">← Voltar ao Painel</button>
+      </div>
+    </div>
+  `;
+}
+</script>
+<!-- Executado apenas pelo proprietario no SQL Editor, nunca pelo navegador. -->
+<script type="text/plain" id="setupSql">
+-- Auditor Pro: revisar, fazer backup e executar no SQL Editor do seu projeto.
+-- Crie primeiro a conta do gerente em Authentication > Users.
+begin;
+
+create table if not exists public.auditor_pro_profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  email text not null default '',
+  nome text not null default '',
+  matricula text not null default '',
+  cargo text not null default 'Vistoriador',
+  acesso text not null default 'funcionario' check (acesso in ('funcionario','gerente')),
+  ativo boolean not null default true,
+  pode_laudo boolean not null default true
+);
+create unique index if not exists auditor_pro_matricula_unique
+  on public.auditor_pro_profiles (matricula) where matricula <> '';
+
+create table if not exists public.auditor_pro_workspaces (
+  owner_id uuid primary key references auth.users(id) on delete cascade,
+  dados jsonb not null default '{}'::jsonb check (jsonb_typeof(dados) = 'object'),
+  revision bigint not null default 1 check (revision > 0),
+  updated_at timestamptz not null default now()
+);
+
+create or replace function public.auditor_pro_sync_auth_profile()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.auditor_pro_profiles (id,email,nome)
+  values (new.id,coalesce(new.email,''),coalesce(new.raw_user_meta_data ->> 'name',split_part(coalesce(new.email,''),'@',1)))
+  on conflict (id) do update set email = excluded.email;
+  return new;
+end;
+$$;
+revoke all on function public.auditor_pro_sync_auth_profile() from public,anon,authenticated;
+drop trigger if exists auditor_pro_auth_profile on auth.users;
+create trigger auditor_pro_auth_profile after insert or update of email on auth.users
+  for each row execute function public.auditor_pro_sync_auth_profile();
+
+insert into public.auditor_pro_profiles (id,email,nome)
+select id,coalesce(email,''),coalesce(raw_user_meta_data ->> 'name',split_part(coalesce(email,''),'@',1)) from auth.users
+on conflict (id) do update set email = excluded.email;
+
+update public.auditor_pro_profiles set acesso='gerente',ativo=true,pode_laudo=true
+where lower(email)=lower('__GERENTE_EMAIL__');
+do $$
+begin
+  if not exists (select 1 from public.auditor_pro_profiles where lower(email)=lower('__GERENTE_EMAIL__') and acesso='gerente') then
+    raise exception 'Crie primeiro o usuario do gerente em Authentication > Users e confira o email informado.';
+  end if;
+end;
+$$;
+
+create schema if not exists auditor_pro_private;
+revoke all on schema auditor_pro_private from public,anon;
+grant usage on schema auditor_pro_private to authenticated;
+
+create or replace function auditor_pro_private.active_user()
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.auditor_pro_profiles where id=(select auth.uid()) and ativo=true);
+$$;
+create or replace function auditor_pro_private.is_manager()
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.auditor_pro_profiles where id=(select auth.uid()) and acesso='gerente' and ativo=true);
+$$;
+revoke all on function auditor_pro_private.active_user() from public,anon;
+revoke all on function auditor_pro_private.is_manager() from public,anon;
+grant execute on function auditor_pro_private.active_user() to authenticated;
+grant execute on function auditor_pro_private.is_manager() to authenticated;
+
+alter table public.auditor_pro_profiles enable row level security;
+alter table public.auditor_pro_workspaces enable row level security;
+revoke all on public.auditor_pro_profiles from public,anon,authenticated;
+revoke all on public.auditor_pro_workspaces from public,anon,authenticated;
+grant select on public.auditor_pro_profiles to authenticated;
+grant update (nome,matricula,cargo,acesso,ativo,pode_laudo) on public.auditor_pro_profiles to authenticated;
+grant select,insert,update on public.auditor_pro_workspaces to authenticated;
+grant all on public.auditor_pro_profiles,public.auditor_pro_workspaces to service_role;
+
+drop policy if exists auditor_pro_profile_select on public.auditor_pro_profiles;
+create policy auditor_pro_profile_select on public.auditor_pro_profiles for select to authenticated
+  using (id=(select auth.uid()) or (select auditor_pro_private.is_manager()));
+drop policy if exists auditor_pro_profile_update on public.auditor_pro_profiles;
+create policy auditor_pro_profile_update on public.auditor_pro_profiles for update to authenticated
+  using ((select auditor_pro_private.is_manager())) with check ((select auditor_pro_private.is_manager()));
+
+drop policy if exists auditor_pro_workspace_select on public.auditor_pro_workspaces;
+create policy auditor_pro_workspace_select on public.auditor_pro_workspaces for select to authenticated
+  using ((owner_id=(select auth.uid()) and (select auditor_pro_private.active_user())) or (select auditor_pro_private.is_manager()));
+drop policy if exists auditor_pro_workspace_insert on public.auditor_pro_workspaces;
+create policy auditor_pro_workspace_insert on public.auditor_pro_workspaces for insert to authenticated
+  with check (owner_id=(select auth.uid()) and (select auditor_pro_private.active_user()));
+drop policy if exists auditor_pro_workspace_update on public.auditor_pro_workspaces;
+create policy auditor_pro_workspace_update on public.auditor_pro_workspaces for update to authenticated
+  using (owner_id=(select auth.uid()) and (select auditor_pro_private.active_user()))
+  with check (owner_id=(select auth.uid()) and (select auditor_pro_private.active_user()));
+
+create or replace function public.auditor_pro_touch_workspace()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  new.updated_at=now();
+  return new;
+end;
+$$;
+revoke all on function public.auditor_pro_touch_workspace() from public,anon,authenticated;
+drop trigger if exists auditor_pro_workspace_touch on public.auditor_pro_workspaces;
+create trigger auditor_pro_workspace_touch before update on public.auditor_pro_workspaces
+  for each row execute function public.auditor_pro_touch_workspace();
+
+-- Cada arquivo privado fica em UID_DO_DONO/nome-do-laudo.pdf.
+insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
+values ('auditor-pro-laudos','auditor-pro-laudos',false,20971520,array['application/pdf'])
+on conflict (id) do update set public=false,file_size_limit=20971520,allowed_mime_types=array['application/pdf'];
+
+drop policy if exists auditor_pro_pdf_select on storage.objects;
+create policy auditor_pro_pdf_select on storage.objects for select to authenticated
+  using (bucket_id='auditor-pro-laudos' and ((select auditor_pro_private.is_manager()) or
+    ((storage.foldername(name))[1]=(select auth.uid())::text and (select auditor_pro_private.active_user()))));
+drop policy if exists auditor_pro_pdf_insert on storage.objects;
+create policy auditor_pro_pdf_insert on storage.objects for insert to authenticated
+  with check (bucket_id='auditor-pro-laudos' and (storage.foldername(name))[1]=(select auth.uid())::text and (select auditor_pro_private.active_user()));
+drop policy if exists auditor_pro_pdf_update on storage.objects;
+create policy auditor_pro_pdf_update on storage.objects for update to authenticated
+  using (bucket_id='auditor-pro-laudos' and (storage.foldername(name))[1]=(select auth.uid())::text and (select auditor_pro_private.active_user()))
+  with check (bucket_id='auditor-pro-laudos' and (storage.foldername(name))[1]=(select auth.uid())::text and (select auditor_pro_private.active_user()));
+
+-- Guardas restritivas evitam que politicas antigas permissivas exponham estes buckets.
+drop policy if exists auditor_pro_storage_anon_guard on storage.objects;
+create policy auditor_pro_storage_anon_guard on storage.objects as restrictive for all to anon
+  using (bucket_id not in ('auditor-pro-laudos','laudos'))
+  with check (bucket_id not in ('auditor-pro-laudos','laudos'));
+drop policy if exists auditor_pro_storage_auth_guard on storage.objects;
+create policy auditor_pro_storage_auth_guard on storage.objects as restrictive for all to authenticated
+  using (case
+    when bucket_id='laudos' then (select auditor_pro_private.is_manager())
+    when bucket_id='auditor-pro-laudos' then (select auditor_pro_private.is_manager()) or
+      ((storage.foldername(name))[1]=(select auth.uid())::text and (select auditor_pro_private.active_user()))
+    else true end)
+  with check (bucket_id not in ('auditor-pro-laudos','laudos') or
+    (bucket_id='auditor-pro-laudos' and (storage.foldername(name))[1]=(select auth.uid())::text and (select auditor_pro_private.active_user())));
+update storage.buckets set public=false where id='laudos';
+drop policy if exists auditor_pro_legacy_pdf_manager on storage.objects;
+create policy auditor_pro_legacy_pdf_manager on storage.objects for select to authenticated
+  using (bucket_id='laudos' and (select auditor_pro_private.is_manager()));
+
+-- A linha antiga id=1 nao possui dono: manter o backup, fechar o acesso da API.
+do $$
+begin
+  if to_regclass('public.auditorias') is not null then
+    execute 'alter table public.auditorias enable row level security';
+    execute 'revoke all on public.auditorias from public,anon,authenticated';
+    execute 'drop policy if exists auditor_pro_legacy_lock on public.auditorias';
+    execute 'create policy auditor_pro_legacy_lock on public.auditorias as restrictive for all to anon,authenticated using (false) with check (false)';
+  end if;
+end;
+$$;
+commit;
+
+-- Validacao obrigatoria antes do uso real:
+-- 1. Funcionario A salva uma vistoria. Funcionario B nao pode consulta-la pela API.
+-- 2. Gerente consulta A e B; funcionario nao altera seu proprio acesso para gerente.
+-- 3. PDF privado de A falha sem login e para B; gerente pode acessa-lo.
+-- 4. Guarde o backup antigo; nao atribua dados compartilhados automaticamente.
+</script>
+<script>
+/* Supabase usa a chave publica do projeto; autorizacao sempre fica nas politicas SQL. */
+const scriptsCarregados = new Map();
+function carregarBiblioteca(url){
+  if(scriptsCarregados.has(url)) return scriptsCarregados.get(url);
+  const promessa=new Promise((resolve,reject)=>{
+    const script=document.createElement("script");
+    const falha=()=>{clearTimeout(limite);scriptsCarregados.delete(url);script.remove();reject(new Error("Não foi possível carregar os recursos. Confira a internet e recarregue a página."));};
+    const limite=setTimeout(falha,20000);
+    script.src=url;
+    script.onload=()=>{clearTimeout(limite);resolve();};
+    script.onerror=falha;
+    document.head.appendChild(script);
+  });
+  scriptsCarregados.set(url,promessa);
+  return promessa;
+}
+window.salvarNaNuvem=function(){return sincronizarConta();};
+window.enviarPDFParaSupabase=async function(auditoria,arquivo){
+  if(!authState.ready || relatorioExterno || !db.auditorias.some(a=>a.id===auditoria.id)) return;
+  const epoch=authState.epoch;
+  const ownerId=authState.user.id;
+  const idSeguro=String(auditoria.id).replace(/[^a-zA-Z0-9_-]/g,"");
+  const nome=ownerId+"/laudo_"+idSeguro+"_"+Date.now()+".pdf";
+  definirStatusSync("Preparando PDF privado...");
+  try{
+    let pdf=arquivo;
+    if(!pdf){
+      pdf=await gerarPDFDoRelatorio();
+    }
+    if(epoch!==authState.epoch) return;
+    const {error}=await authState.client.storage.from(PDF_BUCKET).upload(nome,pdf,{contentType:"application/pdf",upsert:false});
+    if(error) throw error;
+    if(epoch!==authState.epoch) return;
+    const atual=db.auditorias.find(a=>a.id===auditoria.id);
+    if(atual){
+      atual.pdfStoragePath=nome;
+      atual.pdfEnviadoEm=new Date().toISOString();
+      saveDB();
+    }
+    definirStatusSync("PDF enviado ao Storage privado.");
+    if(currentView==="relatorio"){
+      const btn=document.getElementById("pdfCloudStatus");
+      if(btn) btn.textContent="Cópia do PDF enviada ao Supabase.";
+    }
+  }catch(error){
+    if(epoch===authState.epoch){
+      definirStatusSync("PDF ainda não enviado ao Storage.","error");
+      const aviso=document.getElementById("pdfCloudStatus");
+      if(aviso) aviso.textContent="O PDF foi salvo no aparelho, mas o envio à nuvem falhou. Toque em Salvar PDF novamente com internet para reenviar.";
+    }
+  }
+};
+async function abrirPDFDaNuvem(id){
+  if(!authState.ready) return;
+  const auditoria=obterAuditoriaRelatorio(id);
+  if(!auditoria || !auditoria.pdfStoragePath) return;
+  const epoch=authState.epoch;
+  const aba=window.open("about:blank","_blank");
+  if(aba) aba.opener=null;
+  try{
+    const {data,error}=await authState.client.storage.from(PDF_BUCKET).createSignedUrl(auditoria.pdfStoragePath,60);
+    if(error) throw error;
+    if(epoch!==authState.epoch){if(aba) aba.close();return;}
+    if(aba) aba.location.href=data.signedUrl;
+    else location.href=data.signedUrl;
+  }catch(error){
+    if(aba) aba.close();
+    if(epoch===authState.epoch) alert("Não foi possível abrir este PDF. Confira sua permissão e a conexão.");
+  }
+}
+async function inicializarSupabase(){
+  try{
+    await carregarBiblioteca("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2");
+    authState.recovery=new URLSearchParams(location.search).get("auth")==="recovery" || /type=recovery/.test(location.hash);
+    authState.client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{
+      auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
+    });
+    window.supabaseClient=authState.client;
+    authState.client.auth.onAuthStateChange((evento,sessao)=>{
+      if(evento==="SIGNED_OUT"){
+        authState.recovery=false;
+        bloquearConta();
+      }else if(evento==="PASSWORD_RECOVERY"){
+        bloquearConta();
+        authState.recovery=true;
+        setTimeout(()=>mostrarAcesso("Escolha uma nova senha para continuar."),0);
+      }else if((evento==="SIGNED_IN" || evento==="TOKEN_REFRESHED") && sessao && !authState.recovery){
+        if(authState.user && authState.user.id!==sessao.user.id) bloquearConta();
+        if(!authState.ready) setTimeout(()=>carregarContaAutenticada(),0);
+      }
+    });
+    document.getElementById("loginSubmit").disabled=false;
+    document.getElementById("loginSubmit").textContent="Entrar";
+    document.getElementById("loginSubmit").onclick=null;
+    const {data:{session},error}=await authState.client.auth.getSession();
+    if(error) throw error;
+    if(authState.recovery){mostrarAcesso(session?"Escolha uma nova senha.":"O link expirou ou é inválido. Solicite outro e-mail de recuperação.",!session);}
+    else if(session) await carregarContaAutenticada();
+    else mostrarAcesso();
+  }catch(error){
+    mostrarAcesso(erroLegivel(error),true);
+    const botao=document.getElementById("loginSubmit");
+    botao.disabled=false;
+    botao.textContent="Tentar conexão novamente";
+    if(!authState.client) botao.onclick=(event)=>{event.preventDefault();botao.disabled=true;inicializarSupabase();};
+  }
+}
+window.addEventListener("online",()=>{if(authState.ready && syncMeta.pending) agendarSincronizacao();});
+window.addEventListener("offline",()=>{if(authState.ready) definirStatusSync("Sem conexão. Alterações ficam no aparelho.","pending");});
+applySettings();
+inicializarSupabase();
+iniciarPWA();
+</script>
+</body>
+</html>
