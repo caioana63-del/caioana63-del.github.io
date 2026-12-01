@@ -653,6 +653,32 @@ button:disabled{opacity:.55;cursor:wait}
       </div>
       <button class="btn full" id="loginSubmit" type="submit" disabled>Conectando ao Supabase...</button>
       <button class="btn secondary full" type="button" onclick="recuperarSenha()">Esqueci minha senha</button>
+      <button class="btn secondary full" type="button" onclick="mostrarCadastro(true)">Registre-se</button>
+    </form>
+    <form id="signupForm" class="hidden" onsubmit="registrarConta(event)">
+      <div class="form-group">
+        <label for="signupNome">Nome completo</label>
+        <input id="signupNome" type="text" autocomplete="name" maxlength="120" required>
+      </div>
+      <div class="form-group">
+        <label for="signupMatricula">Matrícula</label>
+        <input id="signupMatricula" type="text" autocomplete="off" maxlength="40" required>
+      </div>
+      <div class="form-group">
+        <label for="signupEmail">E-mail</label>
+        <input id="signupEmail" type="email" autocomplete="email" inputmode="email" required>
+      </div>
+      <div class="form-group">
+        <label for="signupPassword">Senha (no mínimo 8 caracteres)</label>
+        <input id="signupPassword" type="password" autocomplete="new-password" minlength="8" required>
+      </div>
+      <div class="form-group">
+        <label for="signupConfirm">Repita a senha</label>
+        <input id="signupConfirm" type="password" autocomplete="new-password" minlength="8" required>
+      </div>
+      <button class="btn full" id="signupSubmit" type="submit">Criar minha conta</button>
+      <button class="btn secondary full" type="button" onclick="mostrarCadastro(false)">Já tenho conta</button>
+      <p class="muted" style="margin-top:12px">Após o cadastro, o gerente precisa liberar seu acesso em Equipe e Permissões antes do primeiro uso.</p>
     </form>
     <form id="passwordForm" class="hidden" onsubmit="definirNovaSenha(event)">
       <div class="form-group">
@@ -667,7 +693,7 @@ button:disabled{opacity:.55;cursor:wait}
       <button class="btn secondary full" type="button" onclick="sairConta()">Voltar ao acesso</button>
     </form>
     <p id="authMessage" class="auth-message" role="status" aria-live="polite">Verificando conexão e sessão...</p>
-    <div class="auth-footnote muted">O acesso é individual. Peça ao gerente a criação da sua conta e o preenchimento da sua matrícula.</div>
+    <div class="auth-footnote muted">O acesso é individual. Você pode se registrar pelo botão acima; o gerente libera a conta antes do primeiro uso.</div>
     <details class="auth-setup">
       <summary>Primeira configuração do Supabase</summary>
       <ol>
@@ -865,9 +891,52 @@ function mostrarAcesso(texto="",erro=false){
   document.getElementById("appShell").classList.add("hidden");
   document.getElementById("authScreen").classList.remove("hidden");
   document.getElementById("loginForm").classList.toggle("hidden",authState.recovery);
+  document.getElementById("signupForm").classList.add("hidden");
   document.getElementById("passwordForm").classList.toggle("hidden",!authState.recovery);
   document.getElementById("authTitle").textContent = authState.recovery ? "Defina sua nova senha" : "Entre na sua conta";
   mensagemAuth(texto,erro);
+}
+function mostrarCadastro(abrir){
+  if(authState.recovery) return;
+  document.getElementById("loginForm").classList.toggle("hidden",abrir);
+  document.getElementById("signupForm").classList.toggle("hidden",!abrir);
+  document.getElementById("authTitle").textContent = abrir ? "Crie sua conta" : "Entre na sua conta";
+  mensagemAuth(abrir ? "Preencha seus dados. O gerente libera o acesso depois do cadastro." : "");
+  if(abrir) document.getElementById("signupNome").focus();
+}
+async function registrarConta(event){
+  event.preventDefault();
+  if(!authState.client){mensagemAuth("Aguarde a conexão com o Supabase.",true);return;}
+  const nome=document.getElementById("signupNome").value.trim();
+  const matricula=document.getElementById("signupMatricula").value.trim();
+  const email=document.getElementById("signupEmail").value.trim();
+  const senha=document.getElementById("signupPassword").value;
+  const confirmar=document.getElementById("signupConfirm").value;
+  if(senha!==confirmar){mensagemAuth("As duas senhas precisam ser iguais.",true);return;}
+  const botao=document.getElementById("signupSubmit");
+  botao.disabled=true;
+  mensagemAuth("Criando sua conta...");
+  try{
+    const {data,error}=await authState.client.auth.signUp({
+      email,
+      password:senha,
+      options:{
+        data:{name:nome,matricula},
+        emailRedirectTo:location.origin+location.pathname
+      }
+    });
+    if(error) throw error;
+    document.getElementById("signupForm").reset();
+    // Com confirmação de e-mail ativa no Supabase, a sessão vem vazia até o clique no link.
+    if(data && data.session){
+      await authState.client.auth.signOut({scope:"local"});
+    }
+    mostrarCadastro(false);
+    document.getElementById("loginEmail").value=email;
+    mensagemAuth("Conta criada. Se receber um e-mail de confirmação, clique no link. Depois avise o gerente para liberar seu acesso em Equipe e Permissões.");
+  }catch(error){
+    mensagemAuth(error && error.code==="user_already_exists" ? "Este e-mail já está cadastrado. Use Entrar ou Esqueci minha senha." : erroLegivel(error),true);
+  }finally{botao.disabled=false;}
 }
 function bloquearConta(){
   authState.epoch++;
@@ -967,7 +1036,10 @@ async function carregarContaAutenticada(){
     const usuario=identidade.user;
     const {data:perfil,error:erroPerfil}=await authState.client.from(PROFILE_TABLE).select("*").eq("id",usuario.id).single();
     if(erroPerfil || !perfil) throw new Error("O perfil de acesso ainda não está disponível. Execute o SQL em Primeira configuração do Supabase e confira o cadastro do usuário.");
-    if(!perfil.ativo) throw new Error("Sua conta está desativada. Fale com o gerente.");
+    if(!perfil.ativo){
+      await authState.client.auth.signOut({scope:"local"});
+      throw new Error("Sua conta foi criada, mas ainda não está liberada. Peça ao gerente para ativá-la em Equipe e Permissões.");
+    }
     if(epoch!==authState.epoch) return;
     authState.user=usuario;
     authState.profile=perfil;
@@ -2479,16 +2551,17 @@ async function renderEquipe(){
     const {data,error}=await authState.client.from(PROFILE_TABLE).select("*").order("nome").limit(1000);
     if(error) throw error;
     if(epoch!==authState.epoch || currentView!=="equipe") return;
-    managerProfiles=data || [];
+    managerProfiles=(data || []).slice().sort((a,b)=>Number(a.ativo)-Number(b.ativo));
     const cargos=["Gerente Administrador","Supervisor","Gestor","Auditor","Vistoriador","Funcionário Autorizado","Coordenador"];
     appContent.innerHTML=`<div class="content">
       <h2>Contas e permissões</h2>
-      <p class="muted" style="margin-top:8px">Crie o e-mail e a senha em Authentication → Users no painel Supabase. A conta aparecerá abaixo. O cargo é descritivo; o campo Tipo de acesso determina quem pode ver a equipe inteira.</p>
+      <p class="muted" style="margin-top:8px">Os funcionários podem se cadastrar pelo botão Registre-se na tela de acesso. A conta aparece aqui como pendente: confira nome e matrícula, marque Conta ativa e salve para liberar. O cargo é descritivo; o campo Tipo de acesso determina quem vê a equipe inteira.</p>
+      ${managerProfiles.some(p=>!p.ativo)?`<p class="badge warn" style="margin-top:8px">${managerProfiles.filter(p=>!p.ativo).length} conta(s) aguardando liberação</p>`:""}
       <div class="actions"><a class="btn secondary" href="https://supabase.com/dashboard/project/tsafmxsvzlfdrkdcdafw/auth/users" target="_blank" rel="noopener">Abrir cadastro de usuários no Supabase</a><button class="btn secondary" onclick="renderEquipe()">Atualizar lista</button></div>
       ${managerProfiles.map(p=>{
         const propria=p.id===authState.user.id;
         return `<form class="team-form" onsubmit="salvarPerfilEquipe(event,'${esc(p.id)}')">
-          <h3 style="margin-bottom:10px">${esc(p.email)}${propria?" (sua conta)":""}</h3>
+          <h3 style="margin-bottom:10px">${esc(p.email)}${propria?" (sua conta)":""} ${!p.ativo?`<span class="badge warn">Pendente de liberação</span>`:""}</h3>
           <div class="grid">
             <div class="form-group"><label>Nome completo</label><input name="nome" value="${esc(p.nome)}" maxlength="120" required></div>
             <div class="form-group"><label>Matrícula</label><input name="matricula" value="${esc(p.matricula)}" maxlength="40" required></div>
@@ -3195,11 +3268,25 @@ create table if not exists public.auditor_pro_workspaces (
   updated_at timestamptz not null default now()
 );
 
+-- Contas criadas pelo botao Registre-se nascem desativadas; o gerente libera em Equipe e Permissoes.
+alter table public.auditor_pro_profiles alter column ativo set default false;
+
 create or replace function public.auditor_pro_sync_auth_profile()
 returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  matricula_informada text := left(regexp_replace(coalesce(new.raw_user_meta_data ->> 'matricula',''),'[^A-Za-z0-9.-]','','g'),40);
 begin
-  insert into public.auditor_pro_profiles (id,email,nome)
-  values (new.id,coalesce(new.email,''),coalesce(new.raw_user_meta_data ->> 'name',split_part(coalesce(new.email,''),'@',1)))
+  if exists (select 1 from public.auditor_pro_profiles where matricula = matricula_informada and matricula <> '' and id <> new.id) then
+    matricula_informada := '';
+  end if;
+  insert into public.auditor_pro_profiles (id,email,nome,matricula,ativo)
+  values (
+    new.id,
+    coalesce(new.email,''),
+    left(coalesce(nullif(trim(new.raw_user_meta_data ->> 'name'),''),split_part(coalesce(new.email,''),'@',1)),120),
+    matricula_informada,
+    false
+  )
   on conflict (id) do update set email = excluded.email;
   return new;
 end;
@@ -3327,6 +3414,10 @@ begin
 end;
 $$;
 commit;
+
+-- Se voce JA executou a versao anterior deste SQL, pode rodar apenas o bloco abaixo
+-- (ele e idempotente): o trigger e o default de "ativo" sao atualizados sem mexer nos dados.
+-- Contas ja existentes continuam ativas.
 
 -- Validacao obrigatoria antes do uso real:
 -- 1. Funcionario A salva uma vistoria. Funcionario B nao pode consulta-la pela API.
