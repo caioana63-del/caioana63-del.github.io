@@ -3,6 +3,6 @@
       "target": {
         "namespace": "android_app",
         "package_name": "io.github.caioana63_del.twa",
-        "sha256_cert_fingerprints": ["81:9B:6F:80:8B:CD:08:A5:24:45:B6:B3:6D:F9:BA:D2:5F:E6:55:7F:92:2A:EB:A8:7C:73:B0:0B:45:51:0E:F9"]
+        "sha256_cert_fingerprints": ["96:A8:77:00:03:C2:4E:16:44:A0:D5:A0:E6:C5:1C:28:A4:A3:11:E9:E6:6C:DD:01:63:34:28:6F:06:18:4C:44"]
       }
     }]
