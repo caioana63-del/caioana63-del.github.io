@@ -792,7 +792,7 @@ button:disabled{opacity:.55;cursor:wait}
    ========================================================= */
 /* Versão do app: aumente este número a cada index.html publicado no GitHub.
    O APK não precisa ser gerado de novo; ele passa a mostrar a versão nova sozinho. */
-const APP_VERSAO = "1.2.0";
+const APP_VERSAO = "1.2.1";
 const APP_DATA_VERSAO = "2026-12-01";
 const STORAGE_KEY = "auditpro_final_v3";
 const SUPABASE_URL = "https://tsafmxsvzlfdrkdcdafw.supabase.co";
@@ -881,6 +881,7 @@ let fotoDestino = null;
 let currentView = "painel";
 let pdfShareId = null;
 let pdfShareFile = null;
+let correcoesAbertas = [];
 const appContent = document.getElementById("appContent");
 function saveDB(){
   if(!authState.ready || !authState.user || !activeStorageKey) return false;
@@ -2127,7 +2128,7 @@ async function salvarPDFLaudo(id,forcarGeracao=false){
   botoes.forEach(b=>b.disabled=true);
   definirStatusSync("Gerando PDF do laudo...");
   try{
-    const pdf=await gerarPDFDoRelatorio();
+    const pdf=await gerarPDFDoRelatorio(auditoria);
     if(epoch!==authState.epoch) return;
     const nome=nomeArquivoPDF(auditoria);
     const arquivo=new File([pdf],nome,{type:"application/pdf"});
@@ -2171,29 +2172,106 @@ function baixarPDFGerado(){
   if(!pdfShareFile) return;
   baixarArquivo(pdfShareFile.name,pdfShareFile);
 }
-async function gerarPDFDoRelatorio(){
-  const relatorio=document.querySelector(".report-document");
-  if(!relatorio) throw new Error("Abra o laudo antes de gerar o PDF.");
-  const copia=relatorio.cloneNode(true);
-  copia.querySelectorAll(".no-print").forEach(el=>el.remove());
-  const titulo=copia.querySelector(".report-print-title");
-  if(titulo) titulo.style.display="block";
-  copia.style.cssText="width:186mm;padding:0;color:#0f172a;background:#fff;font-size:11px;";
-  copia.querySelectorAll(".card").forEach(el=>el.style.cssText="background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:0;padding:10px;margin-bottom:10px;");
-  copia.querySelectorAll(".muted").forEach(el=>el.style.color="#475569");
-  copia.querySelectorAll(".badge").forEach(el=>el.style.cssText="border:1px solid #94a3b8;background:#f1f5f9;color:#111;padding:2px 8px;border-radius:99px;font-size:10px;margin-left:6px;");
-  copia.querySelectorAll(".report-photo-row").forEach(el=>el.style.cssText="display:flex;gap:10px;align-items:flex-start;margin-top:8px;");
-  copia.querySelectorAll(".report-image").forEach(el=>el.style.cssText="width:40mm;flex:0 0 40mm;");
-  copia.querySelectorAll(".report-photo-row img").forEach(el=>el.style.cssText="display:block;width:40mm;height:34mm;object-fit:contain;border-radius:0;");
-  copia.querySelectorAll(".report-record").forEach(el=>el.style.cssText="border-top:1px solid #cbd5e1;padding:8px 0 4px;margin:0;");
+/* Monta o HTML do laudo direto a partir dos dados (independe da tela aberta). Estilos inline:
+   html2canvas não enxerga o CSS do app quando o laudo é renderizado fora da tela. */
+function htmlLaudoParaPDF(auditoria){
+  const humor = humores.find(h=>h.n===auditoria.humor);
+  const campo=(rotulo,valor)=>`<div style="flex:1 1 45%;min-width:120px"><div style="font-size:9px;color:#64748b">${rotulo}</div><div style="font-weight:700">${esc(valor)}</div></div>`;
+  const bloco=(estilo,conteudo)=>`<div style="border:1px solid #cbd5e1;padding:10px;margin-bottom:10px;background:#fff;page-break-inside:avoid;break-inside:avoid;${estilo}">${conteudo}</div>`;
+  const paginas=(auditoria.paginas||[]).map((pagina,index)=>`
+    <div style="margin-bottom:10px">
+      <div style="font-size:13px;font-weight:700;color:#1d4ed8;padding:6px 0;border-bottom:2px solid #1d4ed8;margin-bottom:4px;page-break-after:avoid">${esc(pagina.titulo || ("Página "+(index+1)))}</div>
+      ${(pagina.blocos||[]).map((b,bIdx)=>`
+        <div class="pdf-registro" style="display:flex;gap:10px;align-items:flex-start;border-bottom:1px solid #e2e8f0;padding:8px 0;page-break-inside:avoid;break-inside:avoid">
+          <div style="width:150px;flex:0 0 150px">
+            ${b.foto ? `<img src="${b.foto}" alt="" style="display:block;width:150px;height:128px;object-fit:contain;background:#f1f5f9">` : `<div style="width:150px;height:60px;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:10px;background:#f8fafc">Sem foto</div>`}
+          </div>
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:700">${esc(b.item || ("Registro #"+(bIdx+1)))}${b.status ? ` <span style="display:inline-block;border:1px solid #94a3b8;background:#f1f5f9;border-radius:99px;padding:1px 8px;font-size:9px;margin-left:4px">${esc(b.status)}</span>` : ""}</div>
+            <div style="white-space:pre-wrap;margin-top:4px">${esc(b.desc || "Sem descrição")}</div>
+            ${b.timestamp ? `<div style="font-size:9px;color:#64748b;margin-top:4px">${esc(b.timestamp)}</div>` : ""}
+          </div>
+        </div>`).join("")}
+    </div>`).join("");
+  return `
+    <div style="border-bottom:2px solid #2563eb;padding-bottom:6px;margin-bottom:10px">
+      <div style="font-size:18px;font-weight:800">Laudo de Vistoria</div>
+      <div style="font-size:10px;color:#64748b">Auditor Pró · Documento de auditoria</div>
+    </div>
+    ${bloco("",`
+      <div style="font-size:15px;font-weight:800;margin-bottom:6px">${esc(auditoria.tipo)}</div>
+      <div><b>Local / Setor:</b> ${esc(auditoria.local)}</div>
+      <div><b>Modelo:</b> ${esc(auditoria.checklistNome)}</div>
+      <div><b>Início:</b> ${esc(dataHora(auditoria.iniciadoEm))}</div>
+      <div><b>Conclusão:</b> ${esc(dataHora(auditoria.finalizadoEm))}</div>`)}
+    ${bloco("",`
+      <div style="font-weight:700;margin-bottom:6px">Dados do Colaborador Responsável</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        ${campo("Nome",auditoria.nomeFuncionario)}
+        ${campo("Cargo / Função",cargoExibicao(auditoria.cargoFuncionario))}
+        ${campo("Matrícula",auditoria.matricula)}
+        ${campo("Como Estou (Bem-estar)",humor ? humor.n+"/10 ("+humor.texto+")" : auditoria.humor+"/10")}
+      </div>`)}
+    ${paginas}`;
+}
+function htmlCorrecoesParaPDF(correcoes){
+  const linha=(rotulo,valor)=>`<div style="flex:1 1 45%;min-width:120px"><div style="font-size:9px;color:#64748b">${rotulo}</div><div style="font-weight:700">${esc(valor)}</div></div>`;
+  return `
+    <div style="border-bottom:2px solid #2563eb;padding-bottom:6px;margin-bottom:10px">
+      <div style="font-size:18px;font-weight:800">Documento de Ação Corretiva</div>
+      <div style="font-size:10px;color:#64748b">Auditor Pró · Registro de correção de não conformidade</div>
+    </div>
+    <div style="border:1px solid #cbd5e1;padding:10px;margin-bottom:10px">
+      <div style="font-size:15px;font-weight:800;margin-bottom:6px">Comprovante de Correção</div>
+      <div>Documento gerado em: <b>${esc(dataHora(new Date()))}</b></div>
+      <div>Total de ações registradas: <b>${correcoes.length}</b></div>
+    </div>
+    ${correcoes.map((a,index)=>{
+      const origem = db.auditorias.find(v=>v.id===a.auditoriaId);
+      return `<div style="border:1px solid #cbd5e1;padding:10px;margin-bottom:10px;page-break-inside:avoid;break-inside:avoid">
+        <div style="font-weight:700;margin-bottom:6px">Ação ${index+1}: ${esc(a.titulo)}</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          ${linha("Local / Setor",a.local)}
+          ${linha("Status",a.status)}
+          ${linha("Correção realizada em",dataHora(a.corrigidaEm))}
+          ${origem ? linha("Vistoria de origem",origem.tipo+" · "+dataHora(origem.finalizadoEm)) : ""}
+        </div>
+        <div style="margin-top:8px"><b>Não conformidade identificada:</b><br><span style="white-space:pre-wrap">${esc(a.descricao)}</span></div>
+        <div style="margin-top:8px"><b>Correção realizada:</b><br><span style="white-space:pre-wrap">${esc(a.correcao)}</span></div>
+      </div>`;
+    }).join("")}`;
+}
+async function gerarPDFDeHTML(htmlInterno){
   await carregarBiblioteca("https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js");
-  return window.html2pdf().set({
-    margin:12,
-    image:{type:"jpeg",quality:.92},
-    html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff"},
-    jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},
-    pagebreak:{mode:["css","legacy"],avoid:[".report-record",".report-meta",".report-photo-row","img"]}
-  }).from(copia).outputPdf("blob");
+  // O contêiner precisa estar na página, com largura real; fora da área visível mas sem position:fixed.
+  const palco=document.createElement("div");
+  palco.style.cssText="position:absolute;left:0;top:0;width:186mm;z-index:-1;opacity:0;pointer-events:none;overflow:visible;";
+  const folha=document.createElement("div");
+  folha.style.cssText="width:186mm;background:#fff;color:#0f172a;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.4;padding:0;";
+  folha.innerHTML=htmlInterno;
+  palco.appendChild(folha);
+  document.body.appendChild(palco);
+  try{
+    const imagens=Array.from(folha.querySelectorAll("img"));
+    await Promise.all(imagens.map(img=>img.complete ? Promise.resolve() : new Promise(res=>{img.onload=res;img.onerror=res;})));
+    if(document.fonts && document.fonts.ready) await document.fonts.ready;
+    await new Promise(res=>setTimeout(res,50));
+    return await window.html2pdf().set({
+      margin:12,
+      image:{type:"jpeg",quality:.92},
+      html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff",scrollX:0,scrollY:0,windowWidth:folha.scrollWidth},
+      jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},
+      pagebreak:{mode:["css","legacy"],avoid:[".pdf-registro","img"]}
+    }).from(folha).outputPdf("blob");
+  }finally{
+    palco.remove();
+  }
+}
+async function gerarPDFDoRelatorio(auditoriaOuCorrecoes){
+  if(Array.isArray(auditoriaOuCorrecoes)) return gerarPDFDeHTML(htmlCorrecoesParaPDF(auditoriaOuCorrecoes));
+  const auditoria=auditoriaOuCorrecoes || (relatorioExterno ? relatorioExterno.auditoria : null);
+  if(!auditoria) throw new Error("Abra o laudo antes de gerar o PDF.");
+  return gerarPDFDeHTML(htmlLaudoParaPDF(auditoria));
 }
 function selecionarPDFParaCompartilhar(id){
   const auditoria = obterAuditoriaRelatorio(id);
@@ -2430,6 +2508,7 @@ function abrirDocumentoCorrecoes(identificadores){
   currentView="documento-correcao";
   const ids = Array.isArray(identificadores) ? identificadores : [identificadores];
   const correcoes = ids.map(id=>db.acoes.find(a=>a.id===id)).filter(a=>a && a.corrigidaEm);
+  correcoesAbertas = correcoes;
   if(!correcoes.length){
     alert("Nenhuma correção salva para gerar o documento.");
     return;
@@ -2476,10 +2555,11 @@ function abrirDocumentoCorrecoes(identificadores){
 }
 async function salvarDocumentoCorrecaoPDF(){
   if(usaImpressaoNativa()){ window.print(); return; }
+  if(!correcoesAbertas.length){ alert("Abra o documento de correção antes de gerar o PDF."); return; }
   const botoes=document.querySelectorAll(".report-actions button");
   botoes.forEach(b=>b.disabled=true);
   try{
-    const pdf=await gerarPDFDoRelatorio();
+    const pdf=await gerarPDFDoRelatorio(correcoesAbertas);
     const nome="correcao-"+new Date().toISOString().slice(0,10)+".pdf";
     const arquivo=new File([pdf],nome,{type:"application/pdf"});
     let compartilhado=false;
@@ -3515,7 +3595,7 @@ window.enviarPDFParaSupabase=async function(auditoria,arquivo){
   try{
     let pdf=arquivo;
     if(!pdf){
-      pdf=await gerarPDFDoRelatorio();
+      pdf=await gerarPDFDoRelatorio(auditoria);
     }
     if(epoch!==authState.epoch) return;
     const {error}=await authState.client.storage.from(PDF_BUCKET).upload(nome,pdf,{contentType:"application/pdf",upsert:false});
