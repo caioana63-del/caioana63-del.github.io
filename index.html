@@ -647,6 +647,23 @@ button:disabled{opacity:.55;cursor:wait}
   .install-status{flex-direction:column}
   .sync-line{max-width:140px;font-size:11px}
 }
+/* SINO E PAINEL DE NOTIFICAÇÕES */
+.bell{position:relative;width:42px;height:42px;padding:0;border-radius:10px;flex-shrink:0}
+.bell .badge-count{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:var(--danger);color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.notif-panel{position:fixed;top:calc(72px + var(--safe-top));right:12px;width:min(94vw,400px);max-height:70vh;overflow-y:auto;background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,.18);z-index:150;padding:8px}
+.notif-panel h4{padding:8px 10px 6px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.notif-item{display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:10px;border-top:1px solid var(--border)}
+.notif-item.unread{background:#eff6ff}
+body.dark .notif-item.unread{background:#1e293b}
+.notif-item b{display:block;font-size:14px}
+.notif-item p{font-size:13px;color:var(--muted);margin-top:2px;line-height:1.4}
+.notif-item time{font-size:11px;color:var(--muted);display:block;margin-top:4px}
+/* AGENDA */
+.agenda-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}
+.agenda-banner{border-left:4px solid var(--warning);background:#fef3c7;color:#92400e;padding:10px 12px;border-radius:8px;margin-bottom:14px;font-size:14px;line-height:1.5}
+body.dark .agenda-banner{background:#1e293b;color:#fde68a}
+select[size]{padding:6px}
+select[size] option{padding:8px}
 @page{size:A4 portrait;margin:12mm}
 @media print{
   .sidebar,.sidebar-backdrop,.topbar,.no-print,.auth-shell{display:none!important}
@@ -815,7 +832,10 @@ button:disabled{opacity:.55;cursor:wait}
       <button class="btn secondary mobile-menu" onclick="toggleMenu()">☰</button>
       <h1 id="pageTitle">Painel Geral</h1>
     </div>
-    <span class="muted sync-line" id="syncStatus" role="status" aria-live="polite">Aguardando sincronização</span>
+    <div style="display:flex;align-items:center;gap:10px;min-width:0">
+      <span class="muted sync-line" id="syncStatus" role="status" aria-live="polite">Aguardando sincronização</span>
+      <button class="btn secondary bell" id="bellButton" type="button" title="Notificações" aria-label="Notificações" onclick="alternarPainelNotificacoes(event)">🔔</button>
+    </div>
   </header>
   <div class="workspace">
     <div class="phone" id="phone">
@@ -838,7 +858,7 @@ button:disabled{opacity:.55;cursor:wait}
    ========================================================= */
 /* Versão do app: aumente este número a cada index.html publicado no GitHub.
    O APK não precisa ser gerado de novo; ele passa a mostrar a versão nova sozinho. */
-const APP_VERSAO = "1.3.0";
+const APP_VERSAO = "1.4.1";
 const APP_DATA_VERSAO = "2026-12-02";
 const STORAGE_KEY = "auditpro_final_v3";
 const SUPABASE_URL = "https://tsafmxsvzlfdrkdcdafw.supabase.co";
@@ -1436,6 +1456,7 @@ function setWide(wide){
 function navigate(view){
   if(!authState.ready){mostrarAcesso();return;}
   if(view==="gerencial" && !ehGerente()) return;
+  iniciarNotificacoes();
   relatorioExterno=null;
   currentView = view;
   document.querySelectorAll(".menu[data-view]").forEach(button=>{
@@ -2551,57 +2572,367 @@ function compartilharEmail(id){
 /* =========================================================
    AGENDA, AÇÕES CORRETIVAS, CHECKLISTS, LOCAIS E RELATÓRIOS
    ========================================================= */
+/* =========================================================
+   NOTIFICAÇÕES DA AGENDA — CAIXA DE ENTRADA, AVISO NO APARELHO E PUSH
+   ========================================================= */
+const notifEstado = { usuarioId:"", carregado:false, naoLidas:0, painelAberto:false, lista:[] };
+let notifTimer = null;
+let equipeOpcoes = [];
+function equipeMinima(){
+  const p=authState.profile || {};
+  return [{id:authState.user ? authState.user.id : "",nome:p.nome || "Eu",matricula:p.matricula || "",cargo:p.cargo || ""}];
+}
+function hojeLocal(offsetDias=0){
+  const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()+offsetDias);
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+function dataBr(iso){
+  const partes=String(iso||"").slice(0,10).split("-");
+  if(partes.length!==3) return String(iso||"");
+  return partes[2]+"/"+partes[1]+"/"+partes[0];
+}
+function rotuloData(iso){
+  const iso10=String(iso||"").slice(0,10);
+  const br=dataBr(iso10);
+  if(iso10===hojeLocal(0)) return "hoje, "+br;
+  if(iso10===hojeLocal(1)) return "amanhã, "+br;
+  if(iso10===hojeLocal(-1)) return "ontem, "+br;
+  return br;
+}
+async function chamarFuncaoNotificacoes(corpo){
+  const {data:sessao}=await authState.client.auth.getSession();
+  const token=sessao && sessao.session ? sessao.session.access_token : "";
+  const resposta=await fetch(SUPABASE_URL+"/functions/v1/agenda-push",{
+    method:"POST",
+    headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY,"Authorization":"Bearer "+token},
+    body:JSON.stringify(corpo)
+  });
+  const texto=await resposta.text();
+  let dados=null;
+  try{dados=texto?JSON.parse(texto):null;}catch(e){}
+  if(!resposta.ok) throw new Error(dados && dados.erro ? dados.erro : "HTTP "+resposta.status);
+  return dados;
+}
+function iconeNotificacao(){
+  if(typeof pwaEstado!=="undefined" && pwaEstado.manifestExterno) return new URL("icon-192.png",location.href).href;
+  return window.__pwa && window.__pwa.icones ? window.__pwa.icones.i192 : undefined;
+}
+async function mostrarAvisoAparelho(titulo,corpo,tag){
+  try{
+    if(!("Notification" in window) || Notification.permission!=="granted") return false;
+    const opcoes={body:corpo,tag:tag||("auditor-"+Date.now()),lang:"pt-BR",icon:iconeNotificacao()};
+    const reg=("serviceWorker" in navigator) ? await navigator.serviceWorker.getRegistration() : null;
+    if(reg && reg.showNotification){ await reg.showNotification(titulo,opcoes); return true; }
+    new Notification(titulo,opcoes);
+    return true;
+  }catch(e){ return false; }
+}
+function atualizarSino(){
+  const b=document.getElementById("bellButton");
+  if(!b) return;
+  let badge=b.querySelector(".badge-count");
+  if(notifEstado.naoLidas>0){
+    if(!badge){ badge=document.createElement("span"); badge.className="badge-count"; b.appendChild(badge); }
+    badge.textContent=notifEstado.naoLidas>99?"99+":String(notifEstado.naoLidas);
+  }else if(badge){ badge.remove(); }
+}
+function fecharPainelNotificacoes(){
+  const p=document.getElementById("notifPanel");
+  if(p) p.remove();
+  notifEstado.painelAberto=false;
+}
+function alternarPainelNotificacoes(event){
+  if(event) event.stopPropagation();
+  if(!authState.ready) return;
+  if(notifEstado.painelAberto){ fecharPainelNotificacoes(); return; }
+  notifEstado.painelAberto=true;
+  const painel=document.createElement("div");
+  painel.className="notif-panel"; painel.id="notifPanel"; painel.setAttribute("role","dialog"); painel.setAttribute("aria-label","Notificações");
+  painel.onclick=e=>e.stopPropagation();
+  painel.innerHTML=`<h4><span>🔔 Notificações</span><button class="btn secondary" type="button" style="padding:6px 10px;font-size:12px" onclick="marcarNotificacoesLidas()">Marcar todas como lidas</button></h4><div id="notifLista"><p class="muted" style="padding:10px">Carregando...</p></div>`;
+  document.body.appendChild(painel);
+  carregarNotificacoes();
+}
+document.addEventListener("click",e=>{
+  if(notifEstado.painelAberto && !e.target.closest("#notifPanel") && !e.target.closest("#bellButton")) fecharPainelNotificacoes();
+});
+document.addEventListener("keydown",e=>{ if(e.key==="Escape") fecharPainelNotificacoes(); });
+function renderListaNotificacoes(){
+  const alvo=document.getElementById("notifLista");
+  if(!alvo) return;
+  if(!notifEstado.lista.length){
+    alvo.innerHTML=`<p class="muted" style="padding:10px">Nenhuma notificação. Aqui aparecem as vistorias agendadas para você e os lembretes de véspera.</p>`;
+    return;
+  }
+  alvo.innerHTML=notifEstado.lista.map(n=>`<div class="notif-item ${n.lida?"":"unread"}"><div style="flex:1;min-width:0"><b>${esc(n.titulo)}</b><p>${esc(n.corpo)}</p><time>${esc(dataHora(n.criada_em))}</time></div>${n.agenda_id?`<button class="btn secondary" type="button" style="padding:6px 10px;font-size:12px" onclick="fecharPainelNotificacoes();navigate('agenda')">Agenda</button>`:""}</div>`).join("");
+}
+async function carregarNotificacoes(){
+  if(!authState.ready) return;
+  const epoch=authState.epoch;
+  const {data,error}=await authState.client.from("auditor_pro_notificacoes").select("id,titulo,corpo,tipo,lida,criada_em,agenda_id").eq("usuario_id",authState.user.id).order("criada_em",{ascending:false}).limit(30);
+  if(error || epoch!==authState.epoch) return;
+  const lista=data || [];
+  const conhecidas=new Set(notifEstado.lista.map(n=>n.id));
+  const novas=lista.filter(n=>!conhecidas.has(n.id));
+  notifEstado.lista=lista;
+  notifEstado.naoLidas=lista.filter(n=>!n.lida).length;
+  atualizarSino();
+  // Aviso no aparelho só para notificações que chegaram agora (as antigas ficam no sino).
+  if(notifEstado.carregado) novas.slice(0,3).forEach(n=>{ if(!n.lida) mostrarAvisoAparelho(n.titulo,n.corpo,"auditor-notif-"+n.id); });
+  notifEstado.carregado=true;
+  if(notifEstado.painelAberto) renderListaNotificacoes();
+}
+async function marcarNotificacoesLidas(){
+  if(!authState.ready) return;
+  const {error}=await authState.client.from("auditor_pro_notificacoes").update({lida:true}).eq("usuario_id",authState.user.id).eq("lida",false);
+  if(!error) carregarNotificacoes();
+}
+function iniciarNotificacoes(){
+  if(!authState.ready) return;
+  if(notifEstado.usuarioId!==authState.user.id){
+    notifEstado.usuarioId=authState.user.id;
+    notifEstado.carregado=false; notifEstado.lista=[]; notifEstado.naoLidas=0;
+    carregarNotificacoes();
+    // Dispara os lembretes de véspera pendentes (o banco também faz isso todo dia às 08h).
+    chamarFuncaoNotificacoes({acao:"lembretes"}).then(()=>{ carregarNotificacoes(); }).catch(()=>{});
+  }
+  clearTimeout(notifTimer);
+  const tick=()=>{
+    if(!authState.ready){ fecharPainelNotificacoes(); notifEstado.naoLidas=0; atualizarSino(); return; }
+    carregarNotificacoes();
+    notifTimer=setTimeout(tick,60000);
+  };
+  notifTimer=setTimeout(tick,60000);
+}
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") carregarNotificacoes(); });
+function base64UrlParaBytes(texto){
+  const pad=texto.length%4 ? "=".repeat(4-texto.length%4) : "";
+  const bin=atob((texto+pad).replace(/-/g,"+").replace(/_/g,"/"));
+  const arr=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
+  return arr;
+}
+async function configurarPush(){
+  try{
+    if(!("serviceWorker" in navigator)) return false;
+    const reg=await navigator.serviceWorker.getRegistration();
+    if(!reg || !reg.pushManager) return false;
+    const {data:chave,error}=await authState.client.rpc("auditor_pro_push_chave");
+    if(error || !chave) return false;
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub) sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:base64UrlParaBytes(String(chave))});
+    const json=sub.toJSON();
+    const {error:erroSub}=await authState.client.from("auditor_pro_push_subs").upsert({endpoint:json.endpoint,p256dh:json.keys.p256dh,auth:json.keys.auth},{onConflict:"endpoint"});
+    return !erroSub;
+  }catch(e){ return false; }
+}
+async function statusPush(){
+  try{
+    if(!("serviceWorker" in navigator) || !("Notification" in window) || Notification.permission!=="granted") return false;
+    const reg=await navigator.serviceWorker.getRegistration();
+    return !!(reg && await reg.pushManager.getSubscription());
+  }catch(e){ return false; }
+}
+function statusNotificacoesHTML(permissao,pushOk){
+  if(!("Notification" in window)){
+    return `<p class="muted">Este navegador não mostra notificações. No celular, instale o app (Adicionar à tela inicial) e abra por ele.</p>`;
+  }
+  if(permissao==="denied"){
+    return `<p class="muted">As notificações estão bloqueadas neste navegador. Libere nas configurações do site ou do app para receber os avisos.</p>`;
+  }
+  if(permissao!=="granted"){
+    return `<p class="muted">Ative para receber um aviso quando uma vistoria for marcada para você e o lembrete na véspera.</p>
+      <button class="btn" type="button" onclick="ativarNotificacoesAparelho()">🔔 Ativar notificações neste aparelho</button>`;
+  }
+  return `<p class="muted">✅ Notificações ativadas neste aparelho.${pushOk?" Este aparelho recebe os avisos mesmo com o app fechado.":" Com o app fechado, os avisos chegam depois que o arquivo sw.js e a função de notificação forem publicados (instruções abaixo)."}</p>
+    ${pushOk?"":`<button class="btn secondary" type="button" onclick="ativarNotificacoesAparelho()">Ativar avisos com o app fechado</button>`}`;
+}
+async function ativarNotificacoesAparelho(){
+  if(!("Notification" in window)){ alert("Este navegador não suporta notificações. Use o Chrome ou o Safari atualizado."); return; }
+  let permissao=Notification.permission;
+  if(permissao==="default"){
+    try{ permissao=await Notification.requestPermission(); }catch(e){}
+  }
+  if(permissao!=="granted"){
+    alert(permissao==="denied"?"As notificações estão bloqueadas. Libere nas configurações do navegador ou do app.":"Não foi possível ativar as notificações.");
+    return;
+  }
+  const push=await configurarPush();
+  mostrarAvisoAparelho("Notificações ativadas","Você receberá os avisos das vistorias agendadas para você.","auditor-ativo");
+  if(!push) alert("Notificações ativadas para enquanto o app estiver aberto. Para receber também com o app fechado, publique o arquivo sw.js (Instalar no Celular, Passo 3) e configure a função de notificação.");
+  if(currentView==="agenda") renderAgenda();
+}
+async function testarFuncaoNotificacoes(botao){
+  const rotulo=botao.textContent;
+  botao.disabled=true; botao.textContent="Testando...";
+  try{
+    const r=await chamarFuncaoNotificacoes({acao:"lembretes"});
+    alert("Função de notificação ativa. Resposta: "+JSON.stringify(r));
+  }catch(error){ alert("A função ainda não está ativa: "+error.message); }
+  botao.disabled=false; botao.textContent=rotulo;
+}
+function baixarCodigoFuncao(){
+  baixarArquivo("index.ts",document.getElementById("edgeFunctionCode").textContent.trim(),"text/typescript;charset=utf-8");
+}
+/* =========================================================
+   AGENDA COMPARTILHADA (NUVEM) — RESPONSÁVEL PELO FUNCIONÁRIO
+   ========================================================= */
+async function carregarEquipe(){
+  equipeOpcoes=equipeMinima();
+  if(!authState.ready) return;
+  const epoch=authState.epoch;
+  const {data,error}=await authState.client.rpc("auditor_pro_equipe");
+  if(error || epoch!==authState.epoch) return;
+  if(Array.isArray(data) && data.length) equipeOpcoes=data.map(p=>({id:p.id,nome:p.nome||p.matricula||"Sem nome",matricula:p.matricula||"",cargo:p.cargo||""}));
+}
+function opcoesResponsavel(selecionadoId){
+  // Funcionario so agenda para si mesmo; o gerente escolhe qualquer funcionario ativo.
+  const lista=ehGerente()&&equipeOpcoes.length?equipeOpcoes:equipeMinima();
+  return lista.map(p=>`<option value="${esc(p.id)}"${p.id===selecionadoId?" selected":""}>${esc(p.nome)}${p.cargo?" · "+esc(cargoExibicao(p.cargo)):""}</option>`).join("");
+}
 function renderAgenda(){
   setWide(true);
   setTitle("📅 Agenda");
-  appContent.innerHTML = `
+  const permissao=("Notification" in window)?Notification.permission:"unsupported";
+  const amanha=hojeLocal(1);
+  const minhasAmanha=db.agenda.filter(a=>a.responsavelId===authState.user.id && String(a.data).slice(0,10)===amanha);
+  appContent.innerHTML=`
     <div class="content">
+      ${minhasAmanha.length?`<div class="agenda-banner">⏰ <b>Você tem vistoria${minhasAmanha.length>1?"s":""} amanhã:</b> ${minhasAmanha.map(a=>esc(a.tipo)+" · "+esc(a.local)).join(" · ")}</div>`:""}
       <div class="card">
         <h3>Agendar Vistoria</h3>
         <div class="grid">
-          <input id="agendaTipo" placeholder="Tipo de vistoria">
-          <input id="agendaLocal" placeholder="Local / Setor">
-          <input id="agendaData" type="date">
-          <input id="agendaResponsavel" placeholder="Responsável">
+          <div><input id="agendaTipo" placeholder="Tipo de vistoria" list="agendaTipos"><datalist id="agendaTipos">${db.tipos.map(t=>`<option value="${esc(t)}"></option>`).join("")}</datalist></div>
+          <div><input id="agendaLocal" placeholder="Local / Setor" list="agendaLocais"><datalist id="agendaLocais">${db.locais.map(l=>`<option value="${esc(l)}"></option>`).join("")}</datalist></div>
+          <input id="agendaData" type="date" min="${hojeLocal(0)}">
         </div>
-        <button class="btn full" onclick="adicionarAgenda()">Agendar</button>
+        <div class="form-group" style="margin-top:12px">
+          <label for="agendaResponsavel">Responsável pela vistoria</label>
+          <select id="agendaResponsavel" size="${ehGerente()?4:1}">${opcoesResponsavel(authState.user.id)}</select>
+          <p class="muted" style="margin-top:6px">${ehGerente()?"A lista mostra os funcionários ativos da empresa. O responsável recebe uma notificação agora e outra na véspera da vistoria.":"Você só pode agendar vistorias para si mesmo. Somente o gerente pode marcar uma vistoria para outro funcionário."}</p>
+        </div>
+        <button class="btn full" id="agendaSubmit" type="button" onclick="adicionarAgenda()">Agendar</button>
+      </div>
+      <div class="card no-print">
+        <h3>🔔 Notificações</h3>
+        <div id="notifStatus"><p class="muted">Verificando...</p></div>
+        ${ehGerente()?`<details style="margin-top:12px;font-size:13px;line-height:1.6"><summary style="cursor:pointer;font-weight:700">Receber avisos com o app fechado (configuração do gerente)</summary>
+          <ol style="padding-left:20px;margin-top:10px">
+            <li>Publique o arquivo <code>sw.js</code> e os ícones novos (tela Instalar no Celular, Passo 3) na mesma pasta do index.html.</li>
+            <li>No painel do Supabase, abra <b>Edge Functions → Create a new function</b>, use o nome <b>agenda-push</b>, cole o código abaixo e clique em Deploy. Se aparecer a opção <b>Verify JWT</b>, desative.</li>
+            <li>Execute o SQL de configuração atualizado (tela de acesso → Primeira configuração). Ele cria as tabelas da agenda e das notificações e o lembrete diário das 08h.</li>
+            <li>Volte aqui e toque em <b>Testar função</b>. Depois, cada funcionário abre o app e toca em <b>Ativar notificações</b> no próprio aparelho.</li>
+          </ol>
+          <div class="actions"><button class="btn secondary" type="button" onclick="baixarCodigoFuncao()">⬇️ Baixar código da função (index.ts)</button><button class="btn secondary" type="button" onclick="testarFuncaoNotificacoes(this)">Testar função</button></div>
+        </details>`:""}
       </div>
       <div class="card">
-        <h3>Próximas Vistorias</h3>
-        ${
-          db.agenda.length===0
-          ? `<p class="muted">Nenhum agendamento cadastrado.</p>`
-          : db.agenda.slice().reverse().map(a=>`
-            <div class="list-row">
-              <div>
-                <b>${esc(a.tipo)}</b>
-                <div class="muted">📍 ${esc(a.local)} · 📅 ${esc(a.data)} · 👤 ${esc(a.responsavel)}</div>
-              </div>
-              <button class="trash" onclick="excluirAgenda('${a.id}')">🗑️</button>
-            </div>
-          `).join("")
-        }
+        <h3>Vistorias agendadas</h3>
+        <div id="agendaLista"><p class="muted">Carregando...</p></div>
       </div>
     </div>
   `;
+  carregarEquipe().then(()=>{
+    const s=document.getElementById("agendaResponsavel");
+    if(s){ const atual=s.value || authState.user.id; s.innerHTML=opcoesResponsavel(atual); }
+    carregarAgenda();
+  });
+  statusPush().then(pushOk=>{
+    const alvo=document.getElementById("notifStatus");
+    if(alvo) alvo.innerHTML=statusNotificacoesHTML(permissao,pushOk);
+  });
 }
-function adicionarAgenda(){
-  const tipo = document.getElementById("agendaTipo").value.trim();
-  const local = document.getElementById("agendaLocal").value.trim();
-  const data = document.getElementById("agendaData").value;
-  const responsavel = document.getElementById("agendaResponsavel").value.trim();
-  if(!tipo || !local || !data){
-    alert("Preencha tipo, local e data.");
+function renderListaAgenda(nuvem,antigas){
+  const alvo=document.getElementById("agendaLista");
+  if(!alvo) return;
+  const hoje=hojeLocal(0);
+  const futuras=nuvem.filter(a=>String(a.data).slice(0,10)>=hoje);
+  const passadas=nuvem.filter(a=>String(a.data).slice(0,10)<hoje);
+  const linha=a=>{
+    const minha=a.responsavelId===authState.user.id;
+    const possoExcluir=ehGerente()||a.criadoPor===authState.user.id;
+    return `<div class="agenda-item"><div style="min-width:0"><b>${esc(a.tipo)}</b>${minha?' <span class="badge ok">Você é o responsável</span>':""}<div class="muted">📍 ${esc(a.local)} · 📅 ${esc(rotuloData(a.data))}<br>👤 Responsável: <b>${esc(a.responsavel||"—")}</b>${a.criadoPorNome?" · marcada por "+esc(a.criadoPorNome):""}</div></div>${possoExcluir?`<button class="trash" title="Cancelar agendamento" onclick="excluirAgenda('${a.id}')">🗑️</button>`:""}</div>`;
+  };
+  let html=futuras.length?`<div class="muted" style="margin:8px 0 0;font-weight:700">Próximas (${futuras.length})</div>${futuras.map(linha).join("")}`:`<p class="muted">Nenhuma vistoria agendada. Preencha o formulário acima para marcar uma.</p>`;
+  if(passadas.length) html+=`<details style="margin-top:12px"><summary class="muted" style="cursor:pointer;font-weight:700">Já realizadas ou passadas (${passadas.length})</summary>${passadas.map(linha).join("")}</details>`;
+  if(antigas.length) html+=`<details style="margin-top:12px"><summary class="muted" style="cursor:pointer;font-weight:700">Agendamentos antigos, só deste aparelho (${antigas.length})</summary>${antigas.map(a=>`<div class="agenda-item"><div><b>${esc(a.tipo)}</b><div class="muted">📍 ${esc(a.local)} · 📅 ${esc(dataBr(a.data))} · 👤 ${esc(a.responsavel||"")}</div></div><button class="trash" title="Excluir" onclick="excluirAgendaLocal('${a.id}')">🗑️</button></div>`).join("")}</details>`;
+  alvo.innerHTML=html;
+}
+async function carregarAgenda(){
+  const alvo=document.getElementById("agendaLista");
+  if(!alvo || !authState.ready) return;
+  const epoch=authState.epoch;
+  const {data,error}=await authState.client.from("auditor_pro_agenda").select("id,tipo,local,data,responsavel_id,criado_por,criado_em").order("data").order("criado_em");
+  if(epoch!==authState.epoch || !document.getElementById("agendaLista")) return;
+  if(error){
+    alvo.innerHTML=`<p class="muted">Não foi possível carregar a agenda da nuvem. ${esc(erroLegivel(error))}</p>`;
     return;
   }
-  db.agenda.push({id:uid("agenda"),tipo,local,data,responsavel});
-  saveDB();
-  renderAgenda();
+  const nomeDe=id=>{
+    if(id===authState.user.id) return authState.profile.nome || "Eu";
+    const p=equipeOpcoes.find(x=>x.id===id);
+    return p?p.nome:"";
+  };
+  const nuvem=(data||[]).map(a=>({
+    id:a.id,origem:"nuvem",tipo:a.tipo||"",local:a.local||"",data:String(a.data).slice(0,10),
+    responsavelId:a.responsavel_id,responsavel:nomeDe(a.responsavel_id),
+    criadoPor:a.criado_por,criadoPorNome:nomeDe(a.criado_por),criadoEm:a.criado_em
+  }));
+  const antigas=db.agenda.filter(a=>a.origem!=="nuvem");
+  const antes=JSON.stringify(db.agenda);
+  db.agenda=antigas.concat(nuvem);
+  if(JSON.stringify(db.agenda)!==antes) saveDB();
+  renderListaAgenda(nuvem,antigas);
 }
-function excluirAgenda(id){
-  db.agenda = db.agenda.filter(a=>a.id!==id);
+async function adicionarAgenda(){
+  if(!authState.ready) return;
+  const botao=document.getElementById("agendaSubmit");
+  const tipo=document.getElementById("agendaTipo").value.trim();
+  const local=document.getElementById("agendaLocal").value.trim();
+  const data=document.getElementById("agendaData").value;
+  const responsavelId=document.getElementById("agendaResponsavel").value;
+  if(!tipo || !local || !data){ alert("Preencha tipo, local e data."); return; }
+  if(!responsavelId){ alert("Escolha o responsável pela vistoria."); return; }
+  if(!ehGerente() && responsavelId!==authState.user.id){ alert("Você só pode agendar vistorias para si mesmo. Somente o gerente pode marcar para outro funcionário."); return; }
+  const responsavel=equipeOpcoes.find(p=>p.id===responsavelId);
+  const nomeResponsavel=responsavel?responsavel.nome:(responsavelId===authState.user.id?(authState.profile.nome||"Eu"):"");
+  botao.disabled=true; botao.textContent="Agendando...";
+  const epoch=authState.epoch;
+  try{
+    const {data:inserido,error}=await authState.client.from("auditor_pro_agenda").insert({responsavel_id:responsavelId,tipo,local,data}).select("id").single();
+    if(error) throw error;
+    if(responsavelId!==authState.user.id){
+      const {data:notificacao,error:erroNot}=await authState.client.from("auditor_pro_notificacoes").insert({
+        usuario_id:responsavelId,agenda_id:inserido.id,tipo:"agenda_nova",titulo:"Nova vistoria agendada para você",
+        corpo:tipo+" · "+local+" · "+rotuloData(data)+" · marcada por "+(authState.profile.nome||authState.user.email)
+      }).select("id").single();
+      if(!erroNot && notificacao){
+        chamarFuncaoNotificacoes({acao:"agenda_nova",agenda_id:inserido.id,notificacao_id:notificacao.id}).catch(()=>{});
+      }
+    }
+    if(epoch!==authState.epoch) return;
+    ["agendaTipo","agendaLocal","agendaData"].forEach(id=>{ document.getElementById(id).value=""; });
+    await carregarAgenda();
+    alert("Vistoria agendada para "+nomeResponsavel+" em "+rotuloData(data)+"."+(responsavelId!==authState.user.id?" O responsável receberá a notificação.":""));
+  }catch(error){
+    if(epoch===authState.epoch) alert("Não foi possível agendar: "+erroLegivel(error));
+  }finally{
+    botao.disabled=false; botao.textContent="Agendar";
+  }
+}
+async function excluirAgenda(id){
+  if(!authState.ready) return;
+  if(!confirm("Cancelar este agendamento? O responsável deixa de ver a vistoria na agenda.")) return;
+  const {error}=await authState.client.from("auditor_pro_agenda").delete().eq("id",id);
+  if(error){ alert("Não foi possível cancelar: "+erroLegivel(error)); return; }
+  db.agenda=db.agenda.filter(a=>a.id!==id);
   saveDB();
-  renderAgenda();
+  carregarAgenda();
+}
+function excluirAgendaLocal(id){
+  db.agenda=db.agenda.filter(a=>a.id!==id);
+  saveDB();
+  renderListaAgenda(db.agenda.filter(a=>a.origem==="nuvem"),db.agenda.filter(a=>a.origem!=="nuvem"));
 }
 function renderAcoes(){
   setWide(true);
@@ -3214,6 +3545,30 @@ self.addEventListener("fetch", (event) => {
         return (await cache.match("./index.html")) || (await cache.match("./")) || Response.error();
       }
       return Response.error();
+    })
+  );
+});
+/* Notificações push enviadas pela funcao agenda-push do Supabase. */
+self.addEventListener("push", (event) => {
+  let dados = {};
+  try { dados = event.data ? event.data.json() : {}; } catch (e) {}
+  const titulo = dados.title || "Auditor Pró";
+  const opcoes = {
+    body: dados.body || "",
+    tag: dados.tag || "auditor-push",
+    icon: "./icon-192.png",
+    lang: "pt-BR"
+  };
+  event.waitUntil(self.registration.showNotification(titulo, opcoes));
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((lista) => {
+      for (const cliente of lista) {
+        if ("focus" in cliente) return cliente.focus();
+      }
+      return self.clients.openWindow("./");
     })
   );
 });
@@ -3867,6 +4222,198 @@ begin
   end if;
 end;
 $$;
+-- =========================================================
+-- AGENDA COMPARTILHADA, NOTIFICACOES E PUSH (v1.4.0)
+-- =========================================================
+create table if not exists public.auditor_pro_agenda (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid references public.auditor_pro_companies(id) on delete cascade,
+  criado_por uuid not null references auth.users(id) on delete cascade,
+  responsavel_id uuid not null references auth.users(id) on delete cascade,
+  tipo text not null default '',
+  local text not null default '',
+  data date not null,
+  criado_em timestamptz not null default now(),
+  lembrete_1d_em timestamptz
+);
+create index if not exists auditor_pro_agenda_data on public.auditor_pro_agenda (data);
+create index if not exists auditor_pro_agenda_responsavel on public.auditor_pro_agenda (responsavel_id, data);
+create table if not exists public.auditor_pro_notificacoes (
+  id uuid primary key default gen_random_uuid(),
+  usuario_id uuid not null references auth.users(id) on delete cascade,
+  agenda_id uuid references public.auditor_pro_agenda(id) on delete cascade,
+  tipo text not null default 'agenda',
+  titulo text not null default '',
+  corpo text not null default '',
+  lida boolean not null default false,
+  criada_em timestamptz not null default now()
+);
+create index if not exists auditor_pro_notificacoes_usuario on public.auditor_pro_notificacoes (usuario_id, criada_em desc);
+create table if not exists public.auditor_pro_push_subs (
+  endpoint text primary key,
+  usuario_id uuid references auth.users(id) on delete cascade,
+  p256dh text not null default '',
+  auth text not null default '',
+  criado_em timestamptz not null default now()
+);
+create index if not exists auditor_pro_push_subs_usuario on public.auditor_pro_push_subs (usuario_id);
+-- As chaves VAPID sao geradas pela funcao agenda-push (service_role) na primeira chamada.
+-- O token so serve para o pg_cron chamar a funcao. Nenhum cliente le esta tabela.
+create table if not exists public.auditor_pro_push_config (
+  id smallint primary key default 1 check (id = 1),
+  chave_publica text,
+  chave_privada text,
+  token text not null default encode(gen_random_bytes(24), 'hex'),
+  criado_em timestamptz not null default now()
+);
+insert into public.auditor_pro_push_config (id) values (1) on conflict (id) do nothing;
+-- Preenche o dono e a empresa a partir da sessao: o cliente nao envia esses campos.
+create or replace function public.auditor_pro_preenche_dono()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if new.usuario_id is null then
+    new.usuario_id := (select auth.uid());
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists auditor_pro_push_dono on public.auditor_pro_push_subs;
+create trigger auditor_pro_push_dono before insert on public.auditor_pro_push_subs
+  for each row execute function public.auditor_pro_preenche_dono();
+create or replace function public.auditor_pro_preenche_empresa()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if new.company_id is null then
+    new.company_id := (select auditor_pro_private.minha_empresa());
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists auditor_pro_agenda_empresa on public.auditor_pro_agenda;
+create trigger auditor_pro_agenda_empresa before insert on public.auditor_pro_agenda
+  for each row execute function public.auditor_pro_preenche_empresa();
+alter table public.auditor_pro_agenda enable row level security;
+alter table public.auditor_pro_notificacoes enable row level security;
+alter table public.auditor_pro_push_subs enable row level security;
+alter table public.auditor_pro_push_config enable row level security;
+revoke all on public.auditor_pro_agenda,public.auditor_pro_notificacoes,public.auditor_pro_push_subs,public.auditor_pro_push_config from public,anon,authenticated;
+grant select,insert,delete on public.auditor_pro_agenda to authenticated;
+grant select,insert,delete on public.auditor_pro_notificacoes to authenticated;
+grant update (lida) on public.auditor_pro_notificacoes to authenticated;
+grant select,insert,update,delete on public.auditor_pro_push_subs to authenticated;
+grant all on public.auditor_pro_agenda,public.auditor_pro_notificacoes,public.auditor_pro_push_subs,public.auditor_pro_push_config to service_role;
+-- Agenda: quem marcou, o responsavel e o gerente da mesma empresa veem o agendamento.
+drop policy if exists auditor_pro_agenda_select on public.auditor_pro_agenda;
+create policy auditor_pro_agenda_select on public.auditor_pro_agenda for select to authenticated
+  using ((select auditor_pro_private.active_user()) and (criado_por=(select auth.uid()) or responsavel_id=(select auth.uid())
+    or ((select auditor_pro_private.is_manager()) and company_id=(select auditor_pro_private.minha_empresa()))));
+drop policy if exists auditor_pro_agenda_insert on public.auditor_pro_agenda;
+-- Funcionario so agenda para si mesmo; so o gerente pode colocar outro funcionario como responsavel.
+create policy auditor_pro_agenda_insert on public.auditor_pro_agenda for insert to authenticated
+  with check (criado_por=(select auth.uid()) and (select auditor_pro_private.active_user())
+    and company_id=(select auditor_pro_private.minha_empresa()) and (select auditor_pro_private.mesma_empresa(responsavel_id))
+    and (responsavel_id=(select auth.uid()) or (select auditor_pro_private.is_manager())));
+drop policy if exists auditor_pro_agenda_delete on public.auditor_pro_agenda;
+create policy auditor_pro_agenda_delete on public.auditor_pro_agenda for delete to authenticated
+  using ((select auditor_pro_private.active_user()) and (criado_por=(select auth.uid())
+    or ((select auditor_pro_private.is_manager()) and company_id=(select auditor_pro_private.minha_empresa()))));
+-- Notificacoes: cada um ve e marca as suas; so o gerente avisa outra conta da mesma empresa.
+drop policy if exists auditor_pro_notif_select on public.auditor_pro_notificacoes;
+create policy auditor_pro_notif_select on public.auditor_pro_notificacoes for select to authenticated
+  using (usuario_id=(select auth.uid()) and (select auditor_pro_private.active_user()));
+drop policy if exists auditor_pro_notif_insert on public.auditor_pro_notificacoes;
+create policy auditor_pro_notif_insert on public.auditor_pro_notificacoes for insert to authenticated
+  with check ((select auditor_pro_private.active_user()) and (select auditor_pro_private.mesma_empresa(usuario_id))
+    and (usuario_id=(select auth.uid()) or (select auditor_pro_private.is_manager())));
+drop policy if exists auditor_pro_notif_update on public.auditor_pro_notificacoes;
+create policy auditor_pro_notif_update on public.auditor_pro_notificacoes for update to authenticated
+  using (usuario_id=(select auth.uid()) and (select auditor_pro_private.active_user()))
+  with check (usuario_id=(select auth.uid()) and (select auditor_pro_private.active_user()));
+drop policy if exists auditor_pro_notif_delete on public.auditor_pro_notificacoes;
+create policy auditor_pro_notif_delete on public.auditor_pro_notificacoes for delete to authenticated
+  using (usuario_id=(select auth.uid()));
+-- Inscricoes de push: cada conta so mexe nas dos proprios aparelhos.
+drop policy if exists auditor_pro_push_select on public.auditor_pro_push_subs;
+create policy auditor_pro_push_select on public.auditor_pro_push_subs for select to authenticated
+  using (usuario_id=(select auth.uid()));
+drop policy if exists auditor_pro_push_insert on public.auditor_pro_push_subs;
+create policy auditor_pro_push_insert on public.auditor_pro_push_subs for insert to authenticated
+  with check (usuario_id=(select auth.uid()) and (select auditor_pro_private.active_user()));
+drop policy if exists auditor_pro_push_update on public.auditor_pro_push_subs;
+create policy auditor_pro_push_update on public.auditor_pro_push_subs for update to authenticated
+  using (usuario_id=(select auth.uid())) with check (usuario_id=(select auth.uid()) and (select auditor_pro_private.active_user()));
+drop policy if exists auditor_pro_push_delete on public.auditor_pro_push_subs;
+create policy auditor_pro_push_delete on public.auditor_pro_push_subs for delete to authenticated
+  using (usuario_id=(select auth.uid()));
+-- Lista de funcionarios ativos da empresa (so nome, matricula e cargo; nunca o e-mail).
+create or replace function public.auditor_pro_equipe()
+returns table (id uuid, nome text, matricula text, cargo text)
+language sql stable security definer set search_path = '' as $$
+  select p.id, p.nome, p.matricula, p.cargo
+  from public.auditor_pro_profiles p
+  where p.ativo = true
+    and p.company_id is not null
+    and p.company_id = (select auditor_pro_private.minha_empresa())
+  order by p.nome;
+$$;
+revoke all on function public.auditor_pro_equipe() from public,anon,authenticated;
+grant execute on function public.auditor_pro_equipe() to authenticated;
+-- Chave publica VAPID para o navegador inscrever o aparelho (a chave privada nunca sai do banco).
+create or replace function public.auditor_pro_push_chave()
+returns text language sql stable security definer set search_path = '' as $$
+  select chave_publica from public.auditor_pro_push_config where id = 1;
+$$;
+revoke all on function public.auditor_pro_push_chave() from public,anon,authenticated;
+grant execute on function public.auditor_pro_push_chave() to authenticated;
+-- Lembrete diario (08:00 de Brasilia) pela funcao agenda-push. Se as extensoes nao estiverem
+-- disponiveis, o app tambem dispara os lembretes ao ser aberto.
+do $$
+begin
+  begin
+    create extension if not exists pg_cron with schema cron;
+  exception when others then
+    raise notice 'pg_cron indisponivel: %', sqlerrm;
+  end;
+  begin
+    create extension if not exists pg_net;
+  exception when others then
+    raise notice 'pg_net indisponivel: %', sqlerrm;
+  end;
+end;
+$$;
+do $$
+declare
+  v_token text;
+  v_comando text;
+begin
+  if not exists (select 1 from pg_extension where extname = 'pg_cron')
+     or not exists (select 1 from pg_extension where extname = 'pg_net') then
+    raise notice 'Lembretes diarios nao agendados: pg_cron ou pg_net indisponiveis.';
+    return;
+  end if;
+  select token into v_token from public.auditor_pro_push_config where id = 1;
+  if v_token is null then
+    return;
+  end if;
+  v_comando := format(
+    $f$select net.http_post(
+      url := %L,
+      headers := jsonb_build_object(
+        'Content-Type', 'application/json',
+        'Authorization', 'Bearer ' || coalesce(current_setting('app.settings.service_role_key', true), ''),
+        'X-Cron-Token', %L),
+      body := '{"acao":"lembretes"}'
+    );$f$,
+    'https://tsafmxsvzlfdrkdcdafw.supabase.co/functions/v1/agenda-push',
+    v_token
+  );
+  if exists (select 1 from cron.job where jobname = 'auditor-pro-lembretes') then
+    perform cron.unschedule('auditor-pro-lembretes');
+  end if;
+  perform cron.schedule('auditor-pro-lembretes', '0 11 * * *', v_comando);
+  raise notice 'Lembrete diario agendado para 08:00 (horario de Brasilia).';
+end;
+$$;
 commit;
 -- Se voce JA executou a versao anterior deste SQL: baixe de novo com o e-mail do gerente e
 -- execute o arquivo inteiro. Ele e idempotente, nao apaga dados e adiciona as empresas.
@@ -3878,6 +4425,220 @@ commit;
 -- 3. PDF privado de A falha sem login e para B; gerente pode acessa-lo.
 -- 4. Guarde o backup antigo; nao atribua dados compartilhados automaticamente.
 -- 5. Gerente da empresa A nao ve contas, vistorias nem PDFs da empresa B.
+</script>
+<!-- Codigo da funcao agenda-push: cole no painel do Supabase (Edge Functions). Nunca executa no navegador. -->
+<script type="text/plain" id="edgeFunctionCode">
+// Auditor Pró — Função "agenda-push" (Supabase Edge Function)
+// Envia as notificações push: no momento em que uma vistoria é agendada e na véspera dela.
+// Como publicar: painel do Supabase → Edge Functions → Create a new function → nome "agenda-push"
+// → cole este código inteiro → Deploy. Se aparecer a opção "Verify JWT", desative: o banco
+// (pg_cron) chama esta função com um token próprio. Nenhum secret é necessário.
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
+const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const ASSUNTO_VAPID = "mailto:notificacoes@auditorpro.com.br";
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-token",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+// deno-lint-ignore no-explicit-any
+type Qualquer = any;
+
+function responder(corpo: unknown, status = 200): Response {
+  return new Response(JSON.stringify(corpo), { status, headers: { ...CORS, "Content-Type": "application/json; charset=utf-8" } });
+}
+function dataBr(iso: unknown): string {
+  const [a, m, d] = String(iso ?? "").slice(0, 10).split("-");
+  return a && m && d ? `${d}/${m}/${a}` : String(iso ?? "");
+}
+function amanhaEmSaoPaulo(): string {
+  const partes = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" })
+    .formatToParts(new Date(Date.now() + 24 * 60 * 60 * 1000));
+  const pegar = (tipo: string) => partes.find((p) => p.type === tipo)?.value ?? "";
+  return `${pegar("year")}-${pegar("month")}-${pegar("day")}`;
+}
+function base64Url(bytes: Uint8Array): string {
+  let texto = "";
+  for (const b of bytes) texto += String.fromCharCode(b);
+  return btoa(texto).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+// Par de chaves VAPID pela WebCrypto (só usado se a biblioteca web-push não carregar).
+async function gerarChavesVapid(): Promise<{ publicKey: string; privateKey: string }> {
+  const par = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const publica = new Uint8Array(await crypto.subtle.exportKey("raw", par.publicKey));
+  const pkcs8 = new Uint8Array(await crypto.subtle.exportKey("pkcs8", par.privateKey));
+  return { publicKey: base64Url(publica), privateKey: base64Url(pkcs8.slice(pkcs8.length - 32)) };
+}
+
+let biblioteca: Qualquer = null;
+let npmFunciona = true;
+async function carregarBibliotecaPush(): Promise<Qualquer> {
+  if (biblioteca) return biblioteca;
+  if (npmFunciona) {
+    try {
+      const mod: Qualquer = await import("npm:web-push@3.6.7");
+      const webpush: Qualquer = mod.default ?? mod;
+      biblioteca = {
+        gerarChaves: async () => webpush.generateVAPIDKeys(),
+        enviar: async (inscricao: Qualquer, payload: string, vapid: Qualquer) => {
+          webpush.setVapidDetails(ASSUNTO_VAPID, vapid.publicKey, vapid.privateKey);
+          try {
+            await webpush.sendNotification(inscricao, payload);
+          } catch (erro: Qualquer) {
+            // Erros com statusCode sao do protocolo push; sem statusCode, a biblioteca não
+            // roda neste runtime e passamos a usar o fallback.
+            if (!(erro && erro.statusCode)) { npmFunciona = false; biblioteca = null; }
+            throw erro;
+          }
+          return { ok: true };
+        },
+      };
+      return biblioteca;
+    } catch (erro) {
+      console.log("web-push (npm) indisponível, usando deno-web-push:", erro);
+      npmFunciona = false;
+    }
+  }
+  const mod: Qualquer = await import("https://raw.githubusercontent.com/outofsesilent/deno-web-push/main/mod.ts");
+  biblioteca = {
+    gerarChaves: gerarChavesVapid,
+    enviar: async (inscricao: Qualquer, payload: string, vapid: Qualquer) => {
+      const resultado = await mod.sendWebPush(inscricao, JSON.parse(payload), {
+        publicKey: vapid.publicKey,
+        privateKey: vapid.privateKey,
+        subject: ASSUNTO_VAPID,
+      });
+      if (!resultado.ok && resultado.gone) return { ok: false, gone: true };
+      return { ok: !!resultado.ok };
+    },
+  };
+  return biblioteca;
+}
+
+type Config = { chave_publica: string | null; chave_privada: string | null; token: string | null };
+
+async function garantirConfiguracao(supabase: Qualquer): Promise<Config> {
+  const ler = async (): Promise<Config | null> => {
+    const { data } = await supabase.from("auditor_pro_push_config").select("chave_publica,chave_privada,token").eq("id", 1).maybeSingle();
+    return data ?? null;
+  };
+  let config = await ler();
+  if (!config) {
+    await supabase.from("auditor_pro_push_config").insert({ id: 1 });
+    config = await ler();
+  }
+  if (config && !config.chave_publica) {
+    const lib = await carregarBibliotecaPush();
+    const chaves = await lib.gerarChaves();
+    await supabase.from("auditor_pro_push_config").update({ chave_publica: chaves.publicKey, chave_privada: chaves.privateKey }).eq("id", 1);
+    config = await ler();
+  }
+  if (!config || !config.chave_publica || !config.chave_privada) {
+    throw new Error("Não foi possível preparar as chaves de push. Execute o SQL de configuração atualizado.");
+  }
+  return config;
+}
+
+async function enviarPush(supabase: Qualquer, config: Config, usuarioId: string, payload: Record<string, unknown>): Promise<number> {
+  const lib = await carregarBibliotecaPush();
+  const { data } = await supabase.from("auditor_pro_push_subs").select("endpoint,p256dh,auth").eq("usuario_id", usuarioId);
+  let enviados = 0;
+  for (const inscricao of data ?? []) {
+    const alvo = { endpoint: inscricao.endpoint, keys: { p256dh: inscricao.p256dh, auth: inscricao.auth } };
+    const vapid = { publicKey: config.chave_publica, privateKey: config.chave_privada };
+    let tentada = lib;
+    for (let tentativa = 0; tentativa < 2; tentativa++) {
+      try {
+        const resultado = await tentada.enviar(alvo, JSON.stringify(payload), vapid);
+        if (resultado?.gone) {
+          await supabase.from("auditor_pro_push_subs").delete().eq("endpoint", inscricao.endpoint);
+        } else if (resultado?.ok !== false) {
+          enviados++;
+        }
+        break;
+      } catch (erro: Qualquer) {
+        const status = Number(erro?.statusCode);
+        if (status === 404 || status === 410) {
+          await supabase.from("auditor_pro_push_subs").delete().eq("endpoint", inscricao.endpoint);
+          break;
+        }
+        const outra = await carregarBibliotecaPush();
+        if (!status && outra !== tentada) { tentada = outra; continue; }
+        console.log("Push falhou:", status || erro?.message || erro);
+        break;
+      }
+    }
+  }
+  return enviados;
+}
+
+Deno.serve(async (req: Request): Promise<Response> => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (req.method !== "POST") return responder({ erro: "Método não permitido" }, 405);
+  const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+  let corpo: { acao?: string; agenda_id?: string; notificacao_id?: string } = {};
+  try {
+    corpo = await req.json();
+  } catch {
+    return responder({ erro: "Corpo inválido" }, 400);
+  }
+  try {
+    const config = await garantirConfiguracao(supabase);
+    const cabecalho = req.headers.get("authorization") ?? "";
+    const tokenCron = req.headers.get("x-cron-token") ?? "";
+    const chamadaCron = !!config.token && tokenCron === config.token;
+    let usuarioId: string | null = null;
+    if (!chamadaCron) {
+      if (!cabecalho.startsWith("Bearer ")) return responder({ erro: "Não autorizado" }, 401);
+      const { data, error } = await supabase.auth.getUser(cabecalho.slice(7));
+      if (error || !data.user) return responder({ erro: "Não autorizado" }, 401);
+      usuarioId = data.user.id;
+    }
+
+    if (corpo.acao === "agenda_nova") {
+      if (!usuarioId || !corpo.agenda_id) return responder({ erro: "Não autorizado" }, 401);
+      const { data: item } = await supabase.from("auditor_pro_agenda").select("*").eq("id", corpo.agenda_id).maybeSingle();
+      if (!item || item.criado_por !== usuarioId) return responder({ erro: "Agendamento não encontrado" }, 404);
+      const texto = `${item.tipo} · ${item.local} · ${dataBr(item.data)}`;
+      const enviados = await enviarPush(supabase, config, item.responsavel_id, {
+        title: "Nova vistoria agendada",
+        body: texto,
+        tag: `auditor-notif-${corpo.notificacao_id ?? item.id}`,
+      });
+      return responder({ ok: true, enviados });
+    }
+
+    if (corpo.acao === "lembretes") {
+      const { data: itens } = await supabase.from("auditor_pro_agenda").select("*").eq("data", amanhaEmSaoPaulo()).is("lembrete_1d_em", null);
+      let total = 0;
+      for (const item of itens ?? []) {
+        const texto = `${item.tipo} · ${item.local} · amanhã, ${dataBr(item.data)}`;
+        const { data: notificacao } = await supabase.from("auditor_pro_notificacoes").insert({
+          usuario_id: item.responsavel_id,
+          agenda_id: item.id,
+          tipo: "lembrete_1d",
+          titulo: "Vistoria amanhã",
+          corpo: texto,
+        }).select("id").single();
+        await enviarPush(supabase, config, item.responsavel_id, {
+          title: "Vistoria amanhã",
+          body: texto,
+          tag: `auditor-notif-${notificacao?.id ?? item.id}`,
+        });
+        await supabase.from("auditor_pro_agenda").update({ lembrete_1d_em: new Date().toISOString() }).eq("id", item.id);
+        total++;
+      }
+      return responder({ ok: true, lembretes: total });
+    }
+
+    return responder({ erro: "Ação inválida" }, 400);
+  } catch (erro: Qualquer) {
+    return responder({ erro: erro?.message ? String(erro.message) : String(erro) }, 500);
+  }
+});
 </script>
 <script>
 /* Supabase usa a chave publica do projeto; autorizacao sempre fica nas politicas SQL. */
