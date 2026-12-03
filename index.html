@@ -591,6 +591,22 @@ body.dark .tip{background:#1e293b;color:#bfdbfe}
 .auth-message{font-size:14px;line-height:1.5;margin-top:16px;color:var(--primary);white-space:pre-line}
 .auth-message.error{color:var(--danger)}
 .auth-footnote{margin-top:24px;padding-top:18px;border-top:1px solid var(--border)}
+.code-display{
+  background:var(--surface2);border:1px dashed var(--border);border-radius:10px;
+  padding:14px;text-align:center;font-size:22px;font-weight:800;
+  letter-spacing:2px;color:var(--primary);margin:8px 0 12px;user-select:all;
+}
+.company-block{
+  border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px;
+  background:var(--surface2);
+}
+.company-block h3{margin-bottom:4px}
+.company-block .code-display{font-size:18px;padding:10px;margin-bottom:0}
+.company-or{
+  display:flex;align-items:center;gap:10px;margin:20px 0 14px;
+  color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;
+}
+.company-or::before,.company-or::after{content:"";flex:1;height:1px;background:var(--border)}
 .auth-setup{margin-top:24px;font-size:13px;line-height:1.6}
 .auth-setup summary{cursor:pointer;font-weight:700;color:var(--primary)}
 .auth-setup ol{padding-left:20px;margin:12px 0}
@@ -705,9 +721,14 @@ button:disabled{opacity:.55;cursor:wait}
         <label for="signupConfirm">Repita a senha</label>
         <input id="signupConfirm" type="password" autocomplete="new-password" minlength="8" required>
       </div>
+      <div class="form-group">
+        <label for="signupCodigo">Código da empresa</label>
+        <input id="signupCodigo" type="text" autocomplete="off" autocapitalize="characters" maxlength="12" placeholder="Ex: AUD-7XK2M9" required>
+        <p class="muted" style="margin-top:6px">Peça o código ao gerente da sua empresa.</p>
+      </div>
       <button class="btn full" id="signupSubmit" type="submit">Criar minha conta</button>
       <button class="btn secondary full" type="button" onclick="mostrarCadastro(false)">Já tenho conta</button>
-      <p class="muted" style="margin-top:12px">Após o cadastro, o gerente precisa liberar seu acesso em Equipe e Permissões antes do primeiro uso.</p>
+      <p class="muted" style="margin-top:12px">Após o cadastro, o gerente da empresa precisa liberar seu acesso em Equipe e Permissões antes do primeiro uso.</p>
     </form>
     <form id="passwordForm" class="hidden" onsubmit="definirNovaSenha(event)">
       <div class="form-group">
@@ -721,8 +742,33 @@ button:disabled{opacity:.55;cursor:wait}
       <button class="btn full" id="passwordSubmit" type="submit">Salvar nova senha</button>
       <button class="btn secondary full" type="button" onclick="sairConta()">Voltar ao acesso</button>
     </form>
+    <!-- Tela da empresa: aparece quando a conta ainda não pertence a nenhuma empresa -->
+    <form id="companyForm" class="hidden" onsubmit="event.preventDefault()">
+      <div id="companyCreate">
+        <div class="form-group">
+          <label for="companyNameInput">Nome da sua empresa</label>
+          <input id="companyNameInput" type="text" autocomplete="organization" maxlength="120" placeholder="Ex: Transportes ABC">
+        </div>
+        <button class="btn full" id="companyCreateSubmit" type="button" onclick="criarEmpresa()">Criar empresa e gerar código</button>
+      </div>
+      <div id="companyJoin">
+        <div class="company-or">ou</div>
+        <div class="form-group">
+          <label for="companyCodeInput">Código da empresa</label>
+          <input id="companyCodeInput" type="text" autocomplete="off" autocapitalize="characters" maxlength="12" placeholder="Ex: AUD-7XK2M9">
+        </div>
+        <button class="btn secondary full" id="companyJoinSubmit" type="button" onclick="entrarComCodigo()">Entrar com este código</button>
+      </div>
+      <div id="companyCodeResult" class="hidden">
+        <p class="muted">Código de acesso da empresa:</p>
+        <div class="code-display" id="generatedCode"></div>
+        <p class="muted">Anote e envie aos funcionários. Eles usam este código no cadastro, e você libera cada conta em Equipe e Permissões.</p>
+        <button class="btn full" type="button" onclick="continuarAposCriarEmpresa()">Continuar</button>
+      </div>
+      <button class="btn secondary full" type="button" onclick="sairConta()">Sair da conta</button>
+    </form>
     <p id="authMessage" class="auth-message" role="status" aria-live="polite">Verificando conexão e sessão...</p>
-    <div class="auth-footnote muted">O acesso é individual. Você pode se registrar pelo botão acima; o gerente libera a conta antes do primeiro uso.</div>
+    <div class="auth-footnote muted">O acesso é individual. Para se registrar, use o código da sua empresa; o gerente libera a conta antes do primeiro uso.</div>
     <p id="versaoLogin" class="muted" style="margin-top:14px;font-size:12px"></p>
     <details class="auth-setup">
       <summary>Primeira configuração do Supabase</summary>
@@ -731,7 +777,7 @@ button:disabled{opacity:.55;cursor:wait}
         <li>No painel Supabase, abra <b>Authentication → Users → Add user → Create new user</b>. Crie sua conta de gerente com e-mail e senha e confirme o e-mail pelo painel.</li>
         <li>Informe abaixo o mesmo e-mail e baixe o SQL. Revise e execute o arquivo no <b>SQL Editor</b> do seu projeto, com sua conta de proprietário.</li>
         <li>Em <b>Authentication → URL Configuration</b>, cadastre a URL definitiva do Netlify/GitHub em Site URL e a URL com <b>?auth=recovery</b> em Redirect URLs. Use apenas um endereço principal.</li>
-        <li>Entre no app. Crie as contas dos funcionários no painel Authentication. Depois preencha nome, matrícula e permissões em <b>Equipe e Permissões</b>. Não há criação de usuários por chave administrativa no navegador.</li>
+        <li>Entre no app e crie sua empresa: o app gera o código <b>AUD-XXXXXX</b>. Envie o código aos funcionários; eles usam o código no botão Registre-se. Aprove cada conta em <b>Equipe e Permissões</b>. Não há criação de usuários por chave administrativa no navegador.</li>
         <li>Desative cadastros públicos no Supabase Auth se apenas sua equipe deve criar acesso. Configure o envio de e-mails/SMTP para recuperação de senha.</li>
       </ol>
       <label for="setupManagerEmail">E-mail da primeira conta de gerente</label>
@@ -792,15 +838,16 @@ button:disabled{opacity:.55;cursor:wait}
    ========================================================= */
 /* Versão do app: aumente este número a cada index.html publicado no GitHub.
    O APK não precisa ser gerado de novo; ele passa a mostrar a versão nova sozinho. */
-const APP_VERSAO = "1.2.2";
-const APP_DATA_VERSAO = "2026-12-01";
+const APP_VERSAO = "1.3.0";
+const APP_DATA_VERSAO = "2026-12-02";
 const STORAGE_KEY = "auditpro_final_v3";
 const SUPABASE_URL = "https://tsafmxsvzlfdrkdcdafw.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_QcmpUukIcqDEHuydw3SPpg_BXktOYjq";
 const CLOUD_TABLE = "auditor_pro_workspaces";
 const PROFILE_TABLE = "auditor_pro_profiles";
+const COMPANY_TABLE = "auditor_pro_companies";
 const PDF_BUCKET = "auditor-pro-laudos";
-const authState = {client:null,user:null,profile:null,ready:false,loading:false,recovery:false,epoch:0};
+const authState = {client:null,user:null,profile:null,empresa:null,empresaPendente:false,ready:false,loading:false,recovery:false,epoch:0};
 let activeStorageKey = "";
 let syncMeta = {revision:0,exists:false,pending:false,conflict:false};
 let syncTimer = null;
@@ -810,6 +857,7 @@ let managerRows = [];
 let managerPage = 0;
 let managerProfiles = [];
 let relatorioExterno = null;
+let ignorarEventosAte = 0;
 const clonar = (obj)=> (typeof structuredClone==="function") ? structuredClone(obj) : JSON.parse(JSON.stringify(obj));
 const defaultDB = {
   auditorias:[],
@@ -921,19 +969,28 @@ function erroLegivel(error){
   if(error && error.code==="invalid_credentials") return "E-mail ou senha incorretos.";
   if(error && error.code==="email_not_confirmed") return "Confirme seu e-mail antes de entrar.";
   if(error && error.code==="over_request_rate_limit") return "Muitas tentativas. Aguarde um pouco e tente novamente.";
+  if(error && ["PGRST202","PGRST205","42883","42P01"].includes(error.code)){
+    return "O banco ainda não está atualizado para empresas. Execute o SQL de configuração atualizado e tente de novo em alguns segundos.";
+  }
   return error && error.message ? error.message : "Não foi possível concluir. Verifique a conexão e tente novamente.";
 }
 function mostrarAcesso(texto="",erro=false){
+  const pendente = !!authState.empresaPendente;
   document.getElementById("appShell").classList.add("hidden");
   document.getElementById("authScreen").classList.remove("hidden");
-  document.getElementById("loginForm").classList.toggle("hidden",authState.recovery);
+  document.getElementById("loginForm").classList.toggle("hidden",authState.recovery || pendente);
   document.getElementById("signupForm").classList.add("hidden");
   document.getElementById("passwordForm").classList.toggle("hidden",!authState.recovery);
-  document.getElementById("authTitle").textContent = authState.recovery ? "Defina sua nova senha" : "Entre na sua conta";
+  document.getElementById("companyForm").classList.toggle("hidden",!pendente);
+  document.getElementById("authTitle").textContent = authState.recovery ? "Defina sua nova senha" : pendente ? "Cadastre sua empresa" : "Entre na sua conta";
+  document.getElementById("authSubtitle").textContent = pendente
+    ? "Sua conta ainda não está vinculada a uma empresa. Crie uma nova ou use o código enviado pelo gerente."
+    : "Suas vistorias, no seu acesso. A gerência acompanha toda a equipe.";
   mensagemAuth(texto,erro);
 }
 function mostrarCadastro(abrir){
-  if(authState.recovery) return;
+  if(authState.recovery || authState.empresaPendente) return;
+  document.getElementById("companyForm").classList.add("hidden");
   document.getElementById("loginForm").classList.toggle("hidden",abrir);
   document.getElementById("signupForm").classList.toggle("hidden",!abrir);
   document.getElementById("authTitle").textContent = abrir ? "Crie sua conta" : "Entre na sua conta";
@@ -948,16 +1005,30 @@ async function registrarConta(event){
   const email=document.getElementById("signupEmail").value.trim();
   const senha=document.getElementById("signupPassword").value;
   const confirmar=document.getElementById("signupConfirm").value;
+  const codigo=document.getElementById("signupCodigo").value.trim().toUpperCase();
   if(senha!==confirmar){mensagemAuth("As duas senhas precisam ser iguais.",true);return;}
+  if(!codigo){mensagemAuth("Digite o código da empresa fornecido pelo gerente.",true);return;}
   const botao=document.getElementById("signupSubmit");
   botao.disabled=true;
-  mensagemAuth("Criando sua conta...");
+  mensagemAuth("Conferindo o código da empresa...");
   try{
+    // Confere o código antes de criar a conta. Se o banco ainda não tiver a função (SQL antigo), segue sem empresa.
+    let empresaNome="";
+    const {data:empresa,error:erroCodigo}=await authState.client.rpc("auditor_pro_empresa_por_codigo",{p_codigo:codigo});
+    if(erroCodigo){
+      if(!["PGRST202","42883"].includes(erroCodigo.code)) throw erroCodigo;
+    }else if(!empresa){
+      mensagemAuth("Código da empresa inválido. Peça o código ao gerente.",true);
+      return;
+    }else{
+      empresaNome=String(empresa);
+    }
+    mensagemAuth("Criando sua conta...");
     const {data,error}=await authState.client.auth.signUp({
       email,
       password:senha,
       options:{
-        data:{name:nome,matricula},
+        data:{name:nome,matricula,company_code:codigo},
         emailRedirectTo:location.origin+location.pathname
       }
     });
@@ -965,11 +1036,12 @@ async function registrarConta(event){
     document.getElementById("signupForm").reset();
     // Com confirmação de e-mail ativa no Supabase, a sessão vem vazia até o clique no link.
     if(data && data.session){
+      ignorarEventosAte=Date.now()+3000;
       await authState.client.auth.signOut({scope:"local"});
     }
     mostrarCadastro(false);
     document.getElementById("loginEmail").value=email;
-    mensagemAuth("Conta criada. Se receber um e-mail de confirmação, clique no link. Depois avise o gerente para liberar seu acesso em Equipe e Permissões.");
+    mensagemAuth("Conta criada"+(empresaNome?" para a empresa "+empresaNome:"")+". Se receber um e-mail de confirmação, clique no link. Depois avise o gerente para liberar seu acesso em Equipe e Permissões.");
   }catch(error){
     mensagemAuth(error && error.code==="user_already_exists" ? "Este e-mail já está cadastrado. Use Entrar ou Esqueci minha senha." : erroLegivel(error),true);
   }finally{botao.disabled=false;}
@@ -980,6 +1052,8 @@ function bloquearConta(){
   authState.ready=false;
   authState.user=null;
   authState.profile=null;
+  authState.empresa=null;
+  authState.empresaPendente=false;
   activeStorageKey="";
   clearTimeout(syncTimer);
   syncPromise=null;
@@ -1006,6 +1080,7 @@ function bloquearConta(){
   document.getElementById("appContent").innerHTML="";
   document.getElementById("sessionInfo").textContent="";
   document.getElementById("managerMenu").classList.add("hidden");
+  redefinirFormularioEmpresa();
   mostrarAcesso();
 }
 function alternarSenhaVisivel(botao){
@@ -1058,11 +1133,89 @@ async function definirNovaSenha(event){
     authState.recovery=false;
     document.getElementById("passwordForm").reset();
     history.replaceState(null,"",location.pathname);
+    ignorarEventosAte=Date.now()+3000;
     await authState.client.auth.signOut({scope:"local"});
     bloquearConta();
     mostrarAcesso("Senha atualizada. Entre com a nova senha.");
   }catch(error){mensagemAuth(erroLegivel(error),true);}
   finally{botao.disabled=false;}
+}
+/* =========================================================
+   EMPRESA (ISOLAMENTO POR EMPRESA NO SUPABASE)
+   ========================================================= */
+function redefinirFormularioEmpresa(){
+  document.getElementById("companyCreate").classList.remove("hidden");
+  document.getElementById("companyJoin").classList.remove("hidden");
+  document.getElementById("companyCodeResult").classList.add("hidden");
+  document.getElementById("generatedCode").textContent="";
+  document.getElementById("companyNameInput").value="";
+  document.getElementById("companyCodeInput").value="";
+}
+async function buscarEmpresa(){
+  const empresaId=authState.profile && authState.profile.company_id;
+  if(!empresaId || !authState.client) return null;
+  try{
+    const {data,error}=await authState.client.from(COMPANY_TABLE).select("id,nome,codigo").eq("id",empresaId).maybeSingle();
+    return error ? null : (data || null);
+  }catch(e){
+    return null;
+  }
+}
+async function criarEmpresa(){
+  if(!authState.client || !authState.empresaPendente) return;
+  const nome=document.getElementById("companyNameInput").value.trim();
+  if(!nome){mensagemAuth("Digite o nome da empresa.",true);return;}
+  const botao=document.getElementById("companyCreateSubmit");
+  botao.disabled=true;
+  mensagemAuth("Criando a empresa...");
+  try{
+    const {data,error}=await authState.client.rpc("auditor_pro_criar_empresa",{p_nome:nome});
+    if(error) throw error;
+    document.getElementById("companyCreate").classList.add("hidden");
+    document.getElementById("companyJoin").classList.add("hidden");
+    document.getElementById("companyCodeResult").classList.remove("hidden");
+    document.getElementById("generatedCode").textContent=data ? String(data) : "";
+    mensagemAuth("Empresa criada. Anote o código abaixo antes de continuar.");
+  }catch(error){
+    mensagemAuth(erroLegivel(error),true);
+  }finally{
+    botao.disabled=false;
+  }
+}
+function continuarAposCriarEmpresa(){
+  if(!authState.empresaPendente) return;
+  carregarContaAutenticada();
+}
+async function entrarComCodigo(){
+  if(!authState.client || !authState.empresaPendente) return;
+  const codigo=document.getElementById("companyCodeInput").value.trim().toUpperCase();
+  if(!codigo){mensagemAuth("Digite o código da empresa.",true);return;}
+  const botao=document.getElementById("companyJoinSubmit");
+  botao.disabled=true;
+  mensagemAuth("Conferindo o código...");
+  try{
+    const {data,error}=await authState.client.rpc("auditor_pro_entrar_empresa",{p_codigo:codigo});
+    if(error) throw error;
+    // A conta entra como pendente: o gerente da empresa libera em Equipe e Permissões.
+    ignorarEventosAte=Date.now()+3000;
+    await authState.client.auth.signOut({scope:"local"});
+    bloquearConta();
+    mostrarAcesso("Código aceito: sua conta foi vinculada à empresa "+String(data||"")+". O gerente precisa liberar seu acesso em Equipe e Permissões.");
+  }catch(error){
+    mensagemAuth(erroLegivel(error),true);
+  }finally{
+    botao.disabled=false;
+  }
+}
+function copiarCodigoEmpresa(){
+  const codigo=authState.empresa && authState.empresa.codigo;
+  if(!codigo) return;
+  const ok=()=>alert("Código copiado! Envie aos funcionários da empresa.");
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(codigo).then(ok).catch(()=>prompt("Copie o código:",codigo));
+  }else{
+    prompt("Copie o código:",codigo);
+  }
 }
 async function carregarContaAutenticada(){
   if(authState.loading || authState.recovery) return;
@@ -1075,12 +1228,23 @@ async function carregarContaAutenticada(){
     const {data:perfil,error:erroPerfil}=await authState.client.from(PROFILE_TABLE).select("*").eq("id",usuario.id).single();
     if(erroPerfil || !perfil) throw new Error("O perfil de acesso ainda não está disponível. Execute o SQL em Primeira configuração do Supabase e confira o cadastro do usuário.");
     if(!perfil.ativo){
+      ignorarEventosAte=Date.now()+3000;
       await authState.client.auth.signOut({scope:"local"});
       throw new Error("Sua conta foi criada, mas ainda não está liberada. Peça ao gerente para ativá-la em Equipe e Permissões.");
     }
     if(epoch!==authState.epoch) return;
     authState.user=usuario;
     authState.profile=perfil;
+    // Empresa: se a coluna company_id existir e estiver vazia, a conta ainda não pertence a nenhuma empresa.
+    if(Object.prototype.hasOwnProperty.call(perfil,"company_id") && !perfil.company_id){
+      authState.empresaPendente=true;
+      authState.empresa=null;
+      authState.ready=false;
+      redefinirFormularioEmpresa();
+      mostrarAcesso("Você ainda não está vinculado a uma empresa. Crie a sua ou use o código enviado pelo gerente.");
+      return;
+    }
+    authState.empresaPendente=false;
     activeStorageKey="auditor_pro_user_"+usuario.id+"_v1";
     db=loadDB(activeStorageKey);
     try{syncMeta=JSON.parse(localStorage.getItem(activeStorageKey+"_sync")) || {};}
@@ -1103,13 +1267,16 @@ async function carregarContaAutenticada(){
       else{syncMeta.exists=false;syncMeta.revision=0;syncMeta.pending=true;}
     }
     aplicarPerfilAtual();
+    authState.empresa=await buscarEmpresa();
+    if(epoch!==authState.epoch) return;
     localStorage.setItem(activeStorageKey,JSON.stringify(db));
     gravarSyncMeta();
     authState.ready=true;
     document.getElementById("authScreen").classList.add("hidden");
     document.getElementById("appShell").classList.remove("hidden");
     document.getElementById("managerMenu").classList.toggle("hidden",!ehGerente());
-    document.getElementById("sessionInfo").innerHTML=`<strong>${esc(perfil.nome || usuario.email)}</strong>${esc(usuario.email)}<br>${ehGerente()?"Gerente · acesso à equipe":"Funcionário · vistorias próprias"}`;
+    document.getElementById("sessionInfo").innerHTML=`<strong>${esc(perfil.nome || usuario.email)}</strong>${esc(usuario.email)}
+${ehGerente()?"Gerente · acesso à equipe":"Funcionário · vistorias próprias"}${authState.empresa?`<br>🏢 ${esc(authState.empresa.nome)}`:""}`;
     applySettings();
     navigate("painel");
     definirStatusSync(syncMeta.conflict?"Conflito: confira Configurações":syncMeta.pending?"Alterações pendentes":"Dados sincronizados",syncMeta.conflict?"error":syncMeta.pending?"pending":"");
@@ -1669,7 +1836,6 @@ function obterDescricoesAnteriores(bloco){
   let registroId = bloco.historicoOrigemBlocoId;
   let itemNome = bloco.historicoOrigemItemNome || bloco.item;
   let primeiro = true;
-
   for(let tentativas=0; auditoriaId && tentativas<5; tentativas++){
     const auditoria = db.auditorias.find(a=>a.id===auditoriaId);
     if(!auditoria || !Array.isArray(auditoria.paginas)) break;
@@ -1990,7 +2156,8 @@ function renderAuditorias(){
               <div>
                 <b>${esc(a.tipo)}</b>
                 <div class="muted">
-                  📍 ${esc(a.local)} · ${esc(dataHora(a.finalizadoEm))}<br>
+                  📍 ${esc(a.local)} · ${esc(dataHora(a.finalizadoEm))}
+
                   👤 ${esc(a.nomeFuncionario)} (${esc(cargoExibicao(a.cargoFuncionario))}) · 📷 ${a.totalFotos} foto(s)
                 </div>
               </div>
@@ -2044,11 +2211,15 @@ function abrirRelatorio(id){
       <div class="card report-meta">
         <h3>Dados do Colaborador Responsável</h3>
         <div class="signature">
-          <div><span class="muted">Nome</span><br><b>${esc(auditoria.nomeFuncionario)}</b></div>
-          <div><span class="muted">Cargo / Função</span><br><b>${esc(cargoExibicao(auditoria.cargoFuncionario))}</b></div>
-          <div><span class="muted">Matrícula</span><br><b>${esc(auditoria.matricula)}</b></div>
+          <div><span class="muted">Nome</span>
+<b>${esc(auditoria.nomeFuncionario)}</b></div>
+          <div><span class="muted">Cargo / Função</span>
+<b>${esc(cargoExibicao(auditoria.cargoFuncionario))}</b></div>
+          <div><span class="muted">Matrícula</span>
+<b>${esc(auditoria.matricula)}</b></div>
           <div>
-            <span class="muted">Como Estou (Bem-estar)</span><br>
+            <span class="muted">Como Estou (Bem-estar)</span>
+
             <b>${humor ? humor.face+" "+humor.n+"/10 ("+humor.texto+")" : auditoria.humor+"/10"}</b>
           </div>
         </div>
@@ -2236,8 +2407,10 @@ function htmlCorrecoesParaPDF(correcoes){
           ${linha("Correção realizada em",dataHora(a.corrigidaEm))}
           ${origem ? linha("Vistoria de origem",origem.tipo+" · "+dataHora(origem.finalizadoEm)) : ""}
         </div>
-        <div style="margin-top:8px"><b>Não conformidade identificada:</b><br><span style="white-space:pre-wrap">${esc(a.descricao)}</span></div>
-        <div style="margin-top:8px"><b>Correção realizada:</b><br><span style="white-space:pre-wrap">${esc(a.correcao)}</span></div>
+        <div style="margin-top:8px"><b>Não conformidade identificada:</b>
+<span style="white-space:pre-wrap">${esc(a.descricao)}</span></div>
+        <div style="margin-top:8px"><b>Correção realizada:</b>
+<span style="white-space:pre-wrap">${esc(a.correcao)}</span></div>
       </div>`;
     }).join("")}`;
 }
@@ -2536,13 +2709,20 @@ function abrirDocumentoCorrecoes(identificadores){
           <article class="card correction-entry report-record">
             <h3>Ação ${index+1}: ${esc(a.titulo)}</h3>
             <div class="signature">
-              <div><span class="muted">Local / Setor</span><br><b>${esc(a.local)}</b></div>
-              <div><span class="muted">Status</span><br><b>${esc(a.status)}</b></div>
-              <div><span class="muted">Correção realizada em</span><br><b>${esc(dataHora(a.corrigidaEm))}</b></div>
-              ${origem ? `<div><span class="muted">Vistoria de origem</span><br><b>${esc(origem.tipo)}</b><br><span class="muted">${esc(dataHora(origem.finalizadoEm))}</span></div>` : ""}
+              <div><span class="muted">Local / Setor</span>
+<b>${esc(a.local)}</b></div>
+              <div><span class="muted">Status</span>
+<b>${esc(a.status)}</b></div>
+              <div><span class="muted">Correção realizada em</span>
+<b>${esc(dataHora(a.corrigidaEm))}</b></div>
+              ${origem ? `<div><span class="muted">Vistoria de origem</span>
+<b>${esc(origem.tipo)}</b>
+<span class="muted">${esc(dataHora(origem.finalizadoEm))}</span></div>` : ""}
             </div>
-            <p style="margin-top:12px"><b>Não conformidade identificada:</b><br><span style="white-space:pre-wrap">${esc(a.descricao)}</span></p>
-            <p style="margin-top:12px"><b>Correção realizada:</b><br><span style="white-space:pre-wrap">${esc(a.correcao)}</span></p>
+            <p style="margin-top:12px"><b>Não conformidade identificada:</b>
+<span style="white-space:pre-wrap">${esc(a.descricao)}</span></p>
+            <p style="margin-top:12px"><b>Correção realizada:</b>
+<span style="white-space:pre-wrap">${esc(a.correcao)}</span></p>
           </article>
         `;
       }).join("")}
@@ -2679,10 +2859,16 @@ async function renderEquipe(){
   if(!ehGerente()){
     const p=authState.profile;
     appContent.innerHTML=`<div class="content"><h2>Meu cadastro</h2><div class="signature">
-      <div><span class="muted">Nome</span><br><b>${esc(p.nome)}</b></div>
-      <div><span class="muted">Matrícula</span><br><b>${esc(p.matricula || "Aguardando gerente")}</b></div>
-      <div><span class="muted">Cargo</span><br><b>${esc(p.cargo)}</b></div>
-      <div><span class="muted">Emissão de laudos</span><br><b>${p.pode_laudo?"Autorizada":"Bloqueada"}</b></div>
+      <div><span class="muted">Nome</span>
+<b>${esc(p.nome)}</b></div>
+      <div><span class="muted">Matrícula</span>
+<b>${esc(p.matricula || "Aguardando gerente")}</b></div>
+      <div><span class="muted">Cargo</span>
+<b>${esc(p.cargo)}</b></div>
+      <div><span class="muted">Emissão de laudos</span>
+<b>${p.pode_laudo?"Autorizada":"Bloqueada"}</b></div>
+      <div><span class="muted">Empresa</span>
+<b>${esc(authState.empresa?authState.empresa.nome:"Não informada")}</b></div>
       </div><p class="muted" style="margin-top:18px">Somente o gerente pode alterar o cadastro e as permissões. A senha pode ser redefinida pela tela de acesso.</p></div>`;
     return;
   }
@@ -2693,10 +2879,20 @@ async function renderEquipe(){
     if(error) throw error;
     if(epoch!==authState.epoch || currentView!=="equipe") return;
     managerProfiles=(data || []).slice().sort((a,b)=>Number(a.ativo)-Number(b.ativo));
+    if(!authState.empresa && authState.profile && authState.profile.company_id){
+      authState.empresa=await buscarEmpresa();
+      if(epoch!==authState.epoch || currentView!=="equipe") return;
+    }
     const cargos=["Gerente Administrador","Supervisor","Gestor","Auditor","Vistoriador","Funcionário Autorizado","Coordenador"];
     appContent.innerHTML=`<div class="content">
       <h2>Contas e permissões</h2>
-      <p class="muted" style="margin-top:8px">Os funcionários podem se cadastrar pelo botão Registre-se na tela de acesso. A conta aparece aqui como pendente: confira nome e matrícula, marque Conta ativa e salve para liberar. O cargo é descritivo; o campo Tipo de acesso determina quem vê a equipe inteira.</p>
+      ${authState.empresa?`<div class="company-block">
+        <h3>🏢 ${esc(authState.empresa.nome)}</h3>
+        <p class="muted">Código da empresa, usado pelos funcionários no cadastro:</p>
+        <div class="code-display">${esc(authState.empresa.codigo)}</div>
+        <div class="actions"><button class="btn secondary" onclick="copiarCodigoEmpresa()">📋 Copiar código</button></div>
+      </div>`:""}
+      <p class="muted" style="margin-top:8px">Os funcionários podem se cadastrar pelo botão Registre-se na tela de acesso, usando o código da empresa. A conta aparece aqui como pendente: confira nome e matrícula, marque Conta ativa e salve para liberar. O cargo é descritivo; o campo Tipo de acesso determina quem vê a equipe inteira.</p>
       ${managerProfiles.some(p=>!p.ativo)?`<p class="badge warn" style="margin-top:8px">${managerProfiles.filter(p=>!p.ativo).length} conta(s) aguardando liberação</p>`:""}
       <div class="actions"><a class="btn secondary" href="https://supabase.com/dashboard/project/tsafmxsvzlfdrkdcdafw/auth/users" target="_blank" rel="noopener">Abrir cadastro de usuários no Supabase</a><button class="btn secondary" onclick="renderEquipe()">Atualizar lista</button></div>
       ${managerProfiles.map(p=>{
@@ -2803,6 +2999,7 @@ function renderConfig(){
       <div class="card">
         <h3>Conta e sincronização</h3>
         <p class="muted">${esc(authState.user.email)} · ${ehGerente()?"Gerente":"Funcionário"}</p>
+        ${authState.empresa?`<p class="muted">Empresa: <b>${esc(authState.empresa.nome)}</b> · código <b>${esc(authState.empresa.codigo)}</b></p>`:""}
         <p class="muted">Versão do app: <b>v${esc(APP_VERSAO)}</b> (${esc(APP_DATA_VERSAO)}) · ${esc(descreverPlataforma())}</p>
         <p class="muted">${syncMeta.pending?"Há alterações locais aguardando envio.":"Nenhuma alteração local pendente."} Sua conta tem uma cópia separada neste aparelho. Para entrar, é necessária conexão com a internet.</p>
         ${syncMeta.conflict?`<div class="sync-conflict"><b>Outra versão foi salva em outro aparelho.</b><p class="muted">Exporte seu backup local e só depois carregue a versão da nuvem. O app não sobrescreve uma versão diferente automaticamente.</p></div>`:""}
@@ -2983,7 +3180,6 @@ const CACHE_PREFIX = "auditor-pro-" + new URL(self.registration.scope).pathname 
 const CACHE = CACHE_PREFIX + "v2";
 const ARQUIVOS = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 const CAMINHOS = new Set(ARQUIVOS.map((arquivo) => new URL(arquivo, self.registration.scope).pathname));
-
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE)
@@ -2991,7 +3187,6 @@ self.addEventListener("install", (event) => {
       .then(() => self.skipWaiting())
   );
 });
-
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
@@ -2999,7 +3194,6 @@ self.addEventListener("activate", (event) => {
       .then(() => self.clients.claim())
   );
 });
-
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
@@ -3208,7 +3402,8 @@ async function verificarPublicacaoPWA(botao){
       <ul style="margin-top:8px;list-style:none;padding:0">
         ${resultados.map(resultado=>`<li style="margin-top:5px"><a href="${esc(resultado.url)}" target="_blank" rel="noopener" style="text-decoration:underline">${esc(resultado.nome)}</a>: ${resultado.ok?"encontrado e conferido":"verifique a publicação"}</li>`).join("")}
       </ul>
-      <p style="margin-top:10px">${completos?"Agora abra o PWABuilder e informe este endereço:":"Envie os arquivos extraídos à mesma pasta do index.html e aguarde a publicação. Endereço consultado:"}<br><b>${esc(base.href)}</b></p>
+      <p style="margin-top:10px">${completos?"Agora abra o PWABuilder e informe este endereço:":"Envie os arquivos extraídos à mesma pasta do index.html e aguarde a publicação. Endereço consultado:"}
+<b>${esc(base.href)}</b></p>
       <p style="margin-top:8px">Esta checagem não compila um APK nem valida a assinatura Android. A análise final é feita pelo PWABuilder.</p>`;
     if(completos){
       document.getElementById("manifestLink").href=new URL("manifest.json",base).href;
@@ -3389,7 +3584,6 @@ function renderInstalar(){
 -- Auditor Pro: revisar, fazer backup e executar no SQL Editor do seu projeto.
 -- Crie primeiro a conta do gerente em Authentication > Users.
 begin;
-
 create table if not exists public.auditor_pro_profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   email text not null default '',
@@ -3400,33 +3594,51 @@ create table if not exists public.auditor_pro_profiles (
   ativo boolean not null default true,
   pode_laudo boolean not null default true
 );
-create unique index if not exists auditor_pro_matricula_unique
-  on public.auditor_pro_profiles (matricula) where matricula <> '';
-
+-- Empresa: cada conta pertence a uma empresa. O codigo AUD-XXXXXX e usado no cadastro.
+create table if not exists public.auditor_pro_companies (
+  id uuid primary key default gen_random_uuid(),
+  codigo text not null unique check (codigo = upper(codigo)),
+  nome text not null default '',
+  criado_por uuid references auth.users(id) on delete set null,
+  criado_em timestamptz not null default now()
+);
+alter table public.auditor_pro_profiles
+  add column if not exists company_id uuid references public.auditor_pro_companies(id) on delete restrict;
+-- A matricula passa a ser unica dentro da empresa (empresas diferentes podem usar o mesmo numero).
+drop index if exists public.auditor_pro_matricula_unique;
+create unique index if not exists auditor_pro_matricula_empresa_unique
+  on public.auditor_pro_profiles (company_id, matricula) where matricula <> '' and company_id is not null;
 create table if not exists public.auditor_pro_workspaces (
   owner_id uuid primary key references auth.users(id) on delete cascade,
   dados jsonb not null default '{}'::jsonb check (jsonb_typeof(dados) = 'object'),
   revision bigint not null default 1 check (revision > 0),
   updated_at timestamptz not null default now()
 );
-
 -- Contas criadas pelo botao Registre-se nascem desativadas; o gerente libera em Equipe e Permissoes.
 alter table public.auditor_pro_profiles alter column ativo set default false;
-
 create or replace function public.auditor_pro_sync_auth_profile()
 returns trigger language plpgsql security definer set search_path = '' as $$
 declare
   matricula_informada text := left(regexp_replace(coalesce(new.raw_user_meta_data ->> 'matricula',''),'[^A-Za-z0-9.-]','','g'),40);
+  empresa_id uuid;
 begin
-  if exists (select 1 from public.auditor_pro_profiles where matricula = matricula_informada and matricula <> '' and id <> new.id) then
+  select id into empresa_id from public.auditor_pro_companies
+    where upper(codigo) = upper(trim(coalesce(new.raw_user_meta_data ->> 'company_code','')));
+  if empresa_id is null then
+    select company_id into empresa_id from public.auditor_pro_profiles where id = new.id;
+  end if;
+  if exists (select 1 from public.auditor_pro_profiles
+             where company_id is not distinct from empresa_id
+               and matricula = matricula_informada and matricula <> '' and id <> new.id) then
     matricula_informada := '';
   end if;
-  insert into public.auditor_pro_profiles (id,email,nome,matricula,ativo)
+  insert into public.auditor_pro_profiles (id,email,nome,matricula,company_id,ativo)
   values (
     new.id,
     coalesce(new.email,''),
     left(coalesce(nullif(trim(new.raw_user_meta_data ->> 'name'),''),split_part(coalesce(new.email,''),'@',1)),120),
     matricula_informada,
+    empresa_id,
     false
   )
   on conflict (id) do update set email = excluded.email;
@@ -3437,11 +3649,9 @@ revoke all on function public.auditor_pro_sync_auth_profile() from public,anon,a
 drop trigger if exists auditor_pro_auth_profile on auth.users;
 create trigger auditor_pro_auth_profile after insert or update of email on auth.users
   for each row execute function public.auditor_pro_sync_auth_profile();
-
 insert into public.auditor_pro_profiles (id,email,nome)
 select id,coalesce(email,''),coalesce(raw_user_meta_data ->> 'name',split_part(coalesce(email,''),'@',1)) from auth.users
 on conflict (id) do update set email = excluded.email;
-
 update public.auditor_pro_profiles set acesso='gerente',ativo=true,pode_laudo=true
 where lower(email)=lower('__GERENTE_EMAIL__');
 do $$
@@ -3451,11 +3661,9 @@ begin
   end if;
 end;
 $$;
-
 create schema if not exists auditor_pro_private;
 revoke all on schema auditor_pro_private from public,anon;
 grant usage on schema auditor_pro_private to authenticated;
-
 create or replace function auditor_pro_private.active_user()
 returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.auditor_pro_profiles where id=(select auth.uid()) and ativo=true);
@@ -3464,30 +3672,58 @@ create or replace function auditor_pro_private.is_manager()
 returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.auditor_pro_profiles where id=(select auth.uid()) and acesso='gerente' and ativo=true);
 $$;
+create or replace function auditor_pro_private.minha_empresa()
+returns uuid language sql stable security definer set search_path = '' as $$
+  select company_id from public.auditor_pro_profiles where id = (select auth.uid());
+$$;
+create or replace function auditor_pro_private.mesma_empresa(alvo uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.auditor_pro_profiles p
+    where p.id = alvo and p.company_id is not null
+      and p.company_id = (select auditor_pro_private.minha_empresa())
+  );
+$$;
+create or replace function auditor_pro_private.mesma_empresa_texto(alvo text)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.auditor_pro_profiles p
+    where p.id::text = alvo and p.company_id is not null
+      and p.company_id = (select auditor_pro_private.minha_empresa())
+  );
+$$;
 revoke all on function auditor_pro_private.active_user() from public,anon;
 revoke all on function auditor_pro_private.is_manager() from public,anon;
+revoke all on function auditor_pro_private.minha_empresa() from public,anon;
+revoke all on function auditor_pro_private.mesma_empresa(uuid) from public,anon;
+revoke all on function auditor_pro_private.mesma_empresa_texto(text) from public,anon;
 grant execute on function auditor_pro_private.active_user() to authenticated;
 grant execute on function auditor_pro_private.is_manager() to authenticated;
-
+grant execute on function auditor_pro_private.minha_empresa() to authenticated;
+grant execute on function auditor_pro_private.mesma_empresa(uuid) to authenticated;
+grant execute on function auditor_pro_private.mesma_empresa_texto(text) to authenticated;
 alter table public.auditor_pro_profiles enable row level security;
 alter table public.auditor_pro_workspaces enable row level security;
+alter table public.auditor_pro_companies enable row level security;
 revoke all on public.auditor_pro_profiles from public,anon,authenticated;
 revoke all on public.auditor_pro_workspaces from public,anon,authenticated;
+revoke all on public.auditor_pro_companies from public,anon,authenticated;
 grant select on public.auditor_pro_profiles to authenticated;
 grant update (nome,matricula,cargo,acesso,ativo,pode_laudo) on public.auditor_pro_profiles to authenticated;
 grant select,insert,update on public.auditor_pro_workspaces to authenticated;
-grant all on public.auditor_pro_profiles,public.auditor_pro_workspaces to service_role;
-
+grant select on public.auditor_pro_companies to authenticated;
+grant all on public.auditor_pro_profiles,public.auditor_pro_workspaces,public.auditor_pro_companies to service_role;
+-- Isolamento por empresa: o gerente so ve contas e vistorias da propria empresa.
 drop policy if exists auditor_pro_profile_select on public.auditor_pro_profiles;
 create policy auditor_pro_profile_select on public.auditor_pro_profiles for select to authenticated
-  using (id=(select auth.uid()) or (select auditor_pro_private.is_manager()));
+  using (id=(select auth.uid()) or ((select auditor_pro_private.is_manager()) and company_id is not null and company_id=(select auditor_pro_private.minha_empresa())));
 drop policy if exists auditor_pro_profile_update on public.auditor_pro_profiles;
 create policy auditor_pro_profile_update on public.auditor_pro_profiles for update to authenticated
-  using ((select auditor_pro_private.is_manager())) with check ((select auditor_pro_private.is_manager()));
-
+  using ((select auditor_pro_private.is_manager()) and (id=(select auth.uid()) or (company_id is not null and company_id=(select auditor_pro_private.minha_empresa()))))
+  with check ((select auditor_pro_private.is_manager()) and (id=(select auth.uid()) or (company_id is not null and company_id=(select auditor_pro_private.minha_empresa()))));
 drop policy if exists auditor_pro_workspace_select on public.auditor_pro_workspaces;
 create policy auditor_pro_workspace_select on public.auditor_pro_workspaces for select to authenticated
-  using ((owner_id=(select auth.uid()) and (select auditor_pro_private.active_user())) or (select auditor_pro_private.is_manager()));
+  using ((owner_id=(select auth.uid()) and (select auditor_pro_private.active_user())) or ((select auditor_pro_private.is_manager()) and (select auditor_pro_private.mesma_empresa(owner_id))));
 drop policy if exists auditor_pro_workspace_insert on public.auditor_pro_workspaces;
 create policy auditor_pro_workspace_insert on public.auditor_pro_workspaces for insert to authenticated
   with check (owner_id=(select auth.uid()) and (select auditor_pro_private.active_user()));
@@ -3495,6 +3731,83 @@ drop policy if exists auditor_pro_workspace_update on public.auditor_pro_workspa
 create policy auditor_pro_workspace_update on public.auditor_pro_workspaces for update to authenticated
   using (owner_id=(select auth.uid()) and (select auditor_pro_private.active_user()))
   with check (owner_id=(select auth.uid()) and (select auditor_pro_private.active_user()));
+drop policy if exists auditor_pro_company_select on public.auditor_pro_companies;
+create policy auditor_pro_company_select on public.auditor_pro_companies for select to authenticated
+  using (id=(select auditor_pro_private.minha_empresa()));
+-- Funcoes chamadas pelo app. Cada uma valida o proprio usuario; nenhuma aceita outro dono.
+create or replace function public.auditor_pro_empresa_por_codigo(p_codigo text)
+returns text language sql stable security definer set search_path = '' as $$
+  select nome from public.auditor_pro_companies where upper(codigo)=upper(trim(coalesce(p_codigo,'')));
+$$;
+revoke all on function public.auditor_pro_empresa_por_codigo(text) from public,anon,authenticated;
+grant execute on function public.auditor_pro_empresa_por_codigo(text) to anon,authenticated;
+
+create or replace function public.auditor_pro_criar_empresa(p_nome text)
+returns text language plpgsql security definer set search_path = '' as $$
+declare
+  usuario uuid := (select auth.uid());
+  alfabeto text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  tentativa text;
+  novo_id uuid;
+begin
+  if usuario is null then
+    raise exception 'Entre na sua conta antes de criar a empresa.';
+  end if;
+  if not exists (select 1 from public.auditor_pro_profiles where id = usuario and ativo = true) then
+    raise exception 'Sua conta ainda não está liberada. Peça ao gerente.';
+  end if;
+  if exists (select 1 from public.auditor_pro_profiles where id = usuario and company_id is not null) then
+    raise exception 'Sua conta já pertence a uma empresa.';
+  end if;
+  if trim(coalesce(p_nome,'')) = '' then
+    raise exception 'Digite o nome da empresa.';
+  end if;
+  for i in 1..30 loop
+    tentativa := 'AUD-';
+    for j in 1..6 loop
+      tentativa := tentativa || substr(alfabeto, 1 + floor(random() * length(alfabeto))::int, 1);
+    end loop;
+    if not exists (select 1 from public.auditor_pro_companies where codigo = tentativa) then
+      insert into public.auditor_pro_companies (codigo, nome, criado_por)
+      values (tentativa, left(trim(p_nome), 120), usuario)
+      returning id into novo_id;
+      update public.auditor_pro_profiles
+        set company_id = novo_id, acesso = 'gerente', ativo = true, pode_laudo = true
+        where id = usuario;
+      return tentativa;
+    end if;
+  end loop;
+  raise exception 'Não foi possível gerar o código. Tente novamente.';
+end;
+$$;
+revoke all on function public.auditor_pro_criar_empresa(text) from public,anon,authenticated;
+grant execute on function public.auditor_pro_criar_empresa(text) to authenticated;
+
+create or replace function public.auditor_pro_entrar_empresa(p_codigo text)
+returns text language plpgsql security definer set search_path = '' as $$
+declare
+  usuario uuid := (select auth.uid());
+  empresa_id uuid;
+  empresa_nome text;
+begin
+  if usuario is null then
+    raise exception 'Entre na sua conta antes de usar o código da empresa.';
+  end if;
+  select id, nome into empresa_id, empresa_nome from public.auditor_pro_companies
+    where upper(codigo) = upper(trim(coalesce(p_codigo,'')));
+  if empresa_id is null then
+    raise exception 'Código da empresa inválido. Confira com o gerente.';
+  end if;
+  if exists (select 1 from public.auditor_pro_profiles where id = usuario and company_id is not null) then
+    raise exception 'Sua conta já pertence a uma empresa.';
+  end if;
+  -- Vincula como pendente: o gerente da empresa libera em Equipe e Permissoes.
+  update public.auditor_pro_profiles set company_id = empresa_id, ativo = false where id = usuario;
+  return empresa_nome;
+end;
+$$;
+revoke all on function public.auditor_pro_entrar_empresa(text) from public,anon,authenticated;
+grant execute on function public.auditor_pro_entrar_empresa(text) to authenticated;
 
 create or replace function public.auditor_pro_touch_workspace()
 returns trigger language plpgsql set search_path = '' as $$
@@ -3507,16 +3820,16 @@ revoke all on function public.auditor_pro_touch_workspace() from public,anon,aut
 drop trigger if exists auditor_pro_workspace_touch on public.auditor_pro_workspaces;
 create trigger auditor_pro_workspace_touch before update on public.auditor_pro_workspaces
   for each row execute function public.auditor_pro_touch_workspace();
-
 -- Cada arquivo privado fica em UID_DO_DONO/nome-do-laudo.pdf.
 insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
 values ('auditor-pro-laudos','auditor-pro-laudos',false,20971520,array['application/pdf'])
 on conflict (id) do update set public=false,file_size_limit=20971520,allowed_mime_types=array['application/pdf'];
-
 drop policy if exists auditor_pro_pdf_select on storage.objects;
 create policy auditor_pro_pdf_select on storage.objects for select to authenticated
-  using (bucket_id='auditor-pro-laudos' and ((select auditor_pro_private.is_manager()) or
-    ((storage.foldername(name))[1]=(select auth.uid())::text and (select auditor_pro_private.active_user()))));
+  using (bucket_id='auditor-pro-laudos' and (
+    ((storage.foldername(name))[1]=(select auth.uid())::text and (select auditor_pro_private.active_user()))
+    or ((select auditor_pro_private.is_manager()) and (select auditor_pro_private.mesma_empresa_texto((storage.foldername(name))[1])))
+  ));
 drop policy if exists auditor_pro_pdf_insert on storage.objects;
 create policy auditor_pro_pdf_insert on storage.objects for insert to authenticated
   with check (bucket_id='auditor-pro-laudos' and (storage.foldername(name))[1]=(select auth.uid())::text and (select auditor_pro_private.active_user()));
@@ -3524,7 +3837,6 @@ drop policy if exists auditor_pro_pdf_update on storage.objects;
 create policy auditor_pro_pdf_update on storage.objects for update to authenticated
   using (bucket_id='auditor-pro-laudos' and (storage.foldername(name))[1]=(select auth.uid())::text and (select auditor_pro_private.active_user()))
   with check (bucket_id='auditor-pro-laudos' and (storage.foldername(name))[1]=(select auth.uid())::text and (select auditor_pro_private.active_user()));
-
 -- Guardas restritivas evitam que politicas antigas permissivas exponham estes buckets.
 drop policy if exists auditor_pro_storage_anon_guard on storage.objects;
 create policy auditor_pro_storage_anon_guard on storage.objects as restrictive for all to anon
@@ -3534,8 +3846,9 @@ drop policy if exists auditor_pro_storage_auth_guard on storage.objects;
 create policy auditor_pro_storage_auth_guard on storage.objects as restrictive for all to authenticated
   using (case
     when bucket_id='laudos' then (select auditor_pro_private.is_manager())
-    when bucket_id='auditor-pro-laudos' then (select auditor_pro_private.is_manager()) or
+    when bucket_id='auditor-pro-laudos' then
       ((storage.foldername(name))[1]=(select auth.uid())::text and (select auditor_pro_private.active_user()))
+      or ((select auditor_pro_private.is_manager()) and (select auditor_pro_private.mesma_empresa_texto((storage.foldername(name))[1])))
     else true end)
   with check (bucket_id not in ('auditor-pro-laudos','laudos') or
     (bucket_id='auditor-pro-laudos' and (storage.foldername(name))[1]=(select auth.uid())::text and (select auditor_pro_private.active_user())));
@@ -3543,7 +3856,6 @@ update storage.buckets set public=false where id='laudos';
 drop policy if exists auditor_pro_legacy_pdf_manager on storage.objects;
 create policy auditor_pro_legacy_pdf_manager on storage.objects for select to authenticated
   using (bucket_id='laudos' and (select auditor_pro_private.is_manager()));
-
 -- A linha antiga id=1 nao possui dono: manter o backup, fechar o acesso da API.
 do $$
 begin
@@ -3556,16 +3868,16 @@ begin
 end;
 $$;
 commit;
-
--- Se voce JA executou a versao anterior deste SQL, pode rodar apenas o bloco abaixo
--- (ele e idempotente): o trigger e o default de "ativo" sao atualizados sem mexer nos dados.
--- Contas ja existentes continuam ativas.
-
+-- Se voce JA executou a versao anterior deste SQL: baixe de novo com o e-mail do gerente e
+-- execute o arquivo inteiro. Ele e idempotente, nao apaga dados e adiciona as empresas.
+-- Depois de executar, entre no app e crie a empresa para receber o codigo AUD-XXXXXX.
+-- As contas existentes continuam ativas e entram na empresa pelo codigo.
 -- Validacao obrigatoria antes do uso real:
 -- 1. Funcionario A salva uma vistoria. Funcionario B nao pode consulta-la pela API.
 -- 2. Gerente consulta A e B; funcionario nao altera seu proprio acesso para gerente.
 -- 3. PDF privado de A falha sem login e para B; gerente pode acessa-lo.
 -- 4. Guarde o backup antigo; nao atribua dados compartilhados automaticamente.
+-- 5. Gerente da empresa A nao ve contas, vistorias nem PDFs da empresa B.
 </script>
 <script>
 /* Supabase usa a chave publica do projeto; autorizacao sempre fica nas politicas SQL. */
@@ -3647,6 +3959,8 @@ async function inicializarSupabase(){
     });
     window.supabaseClient=authState.client;
     authState.client.auth.onAuthStateChange((evento,sessao)=>{
+      // Quando o proprio app encerra a sessao e mostra um aviso, o evento nao pode apagar esse aviso.
+      if(Date.now()<ignorarEventosAte) return;
       if(evento==="SIGNED_OUT"){
         authState.recovery=false;
         bloquearConta();
@@ -3656,7 +3970,7 @@ async function inicializarSupabase(){
         setTimeout(()=>mostrarAcesso("Escolha uma nova senha para continuar."),0);
       }else if((evento==="SIGNED_IN" || evento==="TOKEN_REFRESHED") && sessao && !authState.recovery){
         if(authState.user && authState.user.id!==sessao.user.id) bloquearConta();
-        if(!authState.ready) setTimeout(()=>carregarContaAutenticada(),0);
+        if(!authState.ready && !authState.empresaPendente) setTimeout(()=>carregarContaAutenticada(),0);
       }
     });
     document.getElementById("loginSubmit").disabled=false;
@@ -3702,3 +4016,4 @@ iniciarPWA();
 </script>
 </body>
 </html>
+
