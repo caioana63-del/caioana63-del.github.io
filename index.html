@@ -684,6 +684,33 @@ body.dark .pill-num.na{background:#334155;color:#cbd5e1}
   .correction-entry{break-inside:avoid!important;page-break-inside:avoid!important}
   body{background:#fff!important;color:#000!important;font-size:10pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+/* PLANOS E LIMITES */
+.plano-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px;margin-top:14px}
+.plano-card{border:1px solid var(--border);border-radius:12px;padding:16px;background:var(--surface);display:flex;flex-direction:column;gap:8px;position:relative}
+.plano-card.atual{border-color:var(--primary);box-shadow:0 0 0 2px #bfdbfe}
+body.dark .plano-card.atual{box-shadow:0 0 0 2px #1e3a8a}
+.plano-card h3{margin:0;font-size:19px}
+.plano-card .plano-resumo{font-size:12px;color:var(--muted);line-height:1.5}
+.plano-card ul{list-style:none;padding:0;margin:4px 0 0;display:grid;gap:6px;font-size:13px}
+.plano-card li{display:flex;gap:7px;align-items:flex-start;line-height:1.45}
+.plano-card li .ico{width:17px;flex-shrink:0;text-align:center;font-weight:800}
+.plano-card li.ok .ico{color:var(--success)}
+.plano-card li.no{color:#94a3b8}
+.plano-card li.no .ico{color:#94a3b8}
+.plano-card .btn{margin-top:auto}
+.plano-selo{position:absolute;top:-10px;right:12px;background:var(--primary);color:#fff;border-radius:99px;padding:2px 9px;font-size:11px;font-weight:800}
+.plano-tabela{width:100%;border-collapse:collapse;font-size:13px;margin-top:12px;display:block;overflow-x:auto}
+.plano-tabela th,.plano-tabela td{padding:8px 6px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+.plano-tabela th{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
+.plano-tabela td:not(:first-child){text-align:center;white-space:nowrap}
+.plano-tabela .sim{color:var(--success);font-weight:800}
+.plano-tabela .nao{color:#94a3b8}
+.plano-aviso{border-left:4px solid var(--warning);background:#fffbeb;padding:10px 12px;border-radius:8px;font-size:13px;line-height:1.5;margin-top:14px;color:#92400e}
+body.dark .plano-aviso{background:#1e293b;color:#fde68a}
+.plano-limite{display:inline-block;padding:3px 8px;border-radius:99px;background:var(--surface2);border:1px solid var(--border);color:var(--text);font-size:12px;font-weight:700}
+.plano-fora{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:7px;font-size:13px;line-height:1.5}
+.plano-fora li::before{content:"—";color:var(--danger);font-weight:800;margin-right:7px}
 </style>
 </head>
 <body>
@@ -788,10 +815,10 @@ body.dark .pill-num.na{background:#334155;color:#cbd5e1}
   <div class="logo">🛡️ Auditor Pró</div>
   <button class="menu new" onclick="novaVistoria()">＋ NOVA VISTORIA</button>
   <button class="menu active" data-view="painel" onclick="navigate('painel')">🏠 Painel</button>
-  <button class="menu" data-view="agenda" onclick="navigate('agenda')">📅 Agenda</button>
+  <button class="menu" id="menuAgenda" data-plano-agenda data-view="agenda" onclick="navigate('agenda')">📅 Agenda</button>
   <button class="menu" data-view="auditorias" onclick="navigate('auditorias')">📋 Auditorias Feitas</button>
   <button class="menu" data-view="acoes" onclick="navigate('acoes')">🛠️ Ações Corretivas</button>
-  <button class="menu" data-view="graficos" onclick="navigate('graficos')">📊 Gráficos</button>
+  <button class="menu" id="menuGraficos" data-plano-graficos data-view="graficos" onclick="navigate('graficos')">📊 Gráficos</button>
   <div class="menu-title">GESTÃO</div>
   <button class="menu" data-view="checklists" onclick="navigate('checklists')">📝 Checklists</button>
   <button class="menu" data-view="locais" onclick="navigate('locais')">🏢 Locais / Setores</button>
@@ -799,6 +826,7 @@ body.dark .pill-num.na{background:#334155;color:#cbd5e1}
   <button class="menu hidden" id="managerMenu" data-view="gerencial" onclick="navigate('gerencial')">👥 Vistorias da equipe</button>
   <div class="sidebar-bottom">
     <div id="sessionInfo" class="session-info"></div>
+    <button class="menu hidden" id="managerPlanos" data-view="planos" onclick="navigate('planos')">💼 Planos e limites</button>
     <button class="menu" data-view="equipe" onclick="navigate('equipe')">👥 Equipe e Permissões</button>
     <button class="menu" data-view="config" onclick="navigate('config')">⚙️ Configurações</button>
     <button class="menu" onclick="sairConta()">Sair da conta</button>
@@ -838,8 +866,8 @@ body.dark .pill-num.na{background:#334155;color:#cbd5e1}
    ========================================================= */
 /* Versão do app: aumente este número a cada index.html publicado no GitHub.
    O APK não precisa ser gerado de novo; ele passa a mostrar a versão nova sozinho. */
-const APP_VERSAO = "1.6.0";
-const APP_DATA_VERSAO = "2026-12-03";
+const APP_VERSAO = "1.6.1";
+const APP_DATA_VERSAO = "2026-12-08";
 const SUPABASE_URL = "https://tsafmxsvzlfdrkdcdafw.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_QcmpUukIcqDEHuydw3SPpg_BXktOYjq";
 const CLOUD_TABLE = "auditor_pro_workspaces";
@@ -949,6 +977,148 @@ function saveDB(){
   }
 }
 function ehGerente(){return !!(authState.ready && authState.profile && authState.profile.acesso==="gerente");}
+/* =========================================================
+   PLANOS: SOLO, EQUIPE E EMPRESA
+   O plano é comercial e vem do cadastro da empresa. O gerente
+   não altera o próprio plano dentro do app.
+   ========================================================= */
+const CONTATO_COMERCIAL = { whatsapp:"", email:"" };
+const PLANOS = {
+  solo:    {nome:"Solo",    usuarios:1,        agenda:false, graficos:false, onboarding:false, suporte:"Padrão",     resumo:"Para o profissional autônomo que vistoria sozinho."},
+  equipe:  {nome:"Equipe",  usuarios:5,        agenda:true,  graficos:true,  onboarding:false, suporte:"Padrão",     resumo:"Para uma equipe pequena, com agenda e indicadores."},
+  empresa: {nome:"Empresa", usuarios:Infinity, agenda:true,  graficos:true,  onboarding:true,  suporte:"Prioritário", resumo:"Sem limite de usuários, com onboarding e suporte prioritário."}
+};
+function planoAtual(){
+  const chave=String(authState.empresa && authState.empresa.plano || "").toLowerCase();
+  return PLANOS[chave] ? chave : "empresa";
+}
+function dadosPlano(){ return PLANOS[planoAtual()]; }
+function recursoDoPlano(recurso){ return !!dadosPlano()[recurso]; }
+function limiteUsuarios(){ return dadosPlano().usuarios; }
+function rotuloLimite(){ const n=limiteUsuarios(); return n===Infinity ? "usuários ilimitados" : n+(n===1?" usuário":" usuários"); }
+function contasAtivas(){ return managerProfiles.filter(p=>p.ativo).length; }
+function contasAtivasExceto(id){ return managerProfiles.filter(p=>p.ativo && p.id!==id).length; }
+function podeAtivarConta(id){
+  const limite=limiteUsuarios();
+  if(!Number.isFinite(limite)) return {ok:true};
+  const total=contasAtivasExceto(id);
+  return total<limite ? {ok:true} : {ok:false,motivo:"O plano "+dadosPlano().nome+" permite "+rotuloLimite()+". Desative outra conta ou contrate um plano com mais usuários."};
+}
+function aplicarPlanoNaInterface(){
+  const plano=dadosPlano();
+  document.querySelectorAll("[data-plano-agenda]").forEach(el=>el.classList.toggle("hidden",!plano.agenda));
+  document.querySelectorAll("[data-plano-graficos]").forEach(el=>el.classList.toggle("hidden",!plano.graficos));
+  const itemPlanos=document.getElementById("managerPlanos");
+  if(itemPlanos) itemPlanos.classList.toggle("hidden",!ehGerente());
+}
+function linkContratacao(chave){
+  const msg="Olá! Quero contratar o plano "+PLANOS[chave].nome+" do Auditor Pró.";
+  if(CONTATO_COMERCIAL.whatsapp) return "https://wa.me/"+CONTATO_COMERCIAL.whatsapp.replace(/\D/g,"")+"?text="+encodeURIComponent(msg);
+  if(CONTATO_COMERCIAL.email) return "mailto:"+CONTATO_COMERCIAL.email+"?subject="+encodeURIComponent("Plano "+PLANOS[chave].nome+" do Auditor Pró")+"&body="+encodeURIComponent(msg);
+  return "";
+}
+function planoCardHTML(chave){
+  const p=PLANOS[chave], atual=chave===planoAtual();
+  const itens=[
+    ["ok",p.usuarios===1?"1 usuário":p.usuarios===Infinity?"Usuários ilimitados":"Até "+p.usuarios+" usuários"],
+    ["ok","1 empresa (código AUD-XXXXXX)"],
+    ["ok","Checklists personalizados"],
+    ["ok","Foto com carimbo de data e hora"],
+    ["ok","Laudo em PDF com logo"],
+    ["ok","Ações corretivas com status"],
+    [p.agenda?"ok":"no","Agenda e notificações"],
+    [p.graficos?"ok":"no","Gráficos e Balanço Geral Inteligente"],
+    [p.onboarding?"ok":"no","Onboarding com checklist cadastrado"],
+    ["ok","Suporte "+p.suporte.toLowerCase()]
+  ];
+  const link=linkContratacao(chave);
+  const acao = atual
+    ? '<span class="plano-limite" style="text-align:center">Plano atual</span>'
+    : link
+      ? '<a class="btn full secondary" href="'+esc(link)+'" target="_blank" rel="noopener">Solicitar contratação</a>'
+      : '<p class="muted" style="margin:0">Fale com a Ross Tecnologia Digital para contratar.</p>';
+  return `<div class="plano-card${atual?" atual":""}">
+    ${atual?'<span class="plano-selo">ATUAL</span>':''}
+    <h3>${esc(p.nome)}</h3>
+    <p class="plano-resumo">${esc(p.resumo)}</p>
+    <ul>${itens.map(([tipo,texto])=>`<li class="${tipo}"><span class="ico">${tipo==="ok"?"✓":"—"}</span><span>${esc(texto)}</span></li>`).join("")}</ul>
+    ${acao}
+  </div>`;
+}
+function renderPlanoBloqueado(recurso){
+  setWide(false);
+  setTitle("Recurso do plano");
+  const soGerente=!ehGerente();
+  appContent.innerHTML=`<div class="content"><div class="card">
+    <h2>${recurso==="agenda"?"Agenda":"Gráficos e Balanço"}</h2>
+    <p class="muted">Este recurso está incluído nos planos <b>Equipe</b> e <b>Empresa</b>. Sua empresa está no plano <b>${esc(dadosPlano().nome)}</b>.</p>
+    <div class="plano-aviso">${soGerente?"Peça ao gerente para avaliar um plano com este recurso.":"Você pode continuar registrando vistorias, emitindo laudos e acompanhando ações corretivas normalmente."}</div>
+    <div class="actions">
+      ${ehGerente()?'<button class="btn" onclick="navigate(\'planos\')">Ver planos e limites</button>':''}
+      <button class="btn secondary" onclick="navigate(\'painel\')">Voltar ao painel</button>
+    </div>
+  </div></div>`;
+}
+function aplicarChecklistOnboarding(){
+  if(!ehGerente() || planoAtual()!=="empresa") return;
+  if(db.checklists.some(c=>c.onboarding)){alert("O checklist de onboarding já está cadastrado.");return;}
+  db.checklists.push({id:uid("checklist"),nome:"Onboarding da empresa",onboarding:true});
+  if(!saveDB()) return;
+  renderPlanos();
+  alert("Checklist de onboarding cadastrado. Ele já aparece ao iniciar uma nova vistoria.");
+}
+function renderPlanos(){
+  if(!authState.ready) return;
+  if(!ehGerente()) return navigate("painel");
+  setWide(true); setTitle("Planos e limites");
+  const atual=planoAtual(), p=PLANOS[atual], ativos=contasAtivas();
+  const uso=Number.isFinite(p.usuarios) ? ativos+" de "+p.usuarios+" usuários ativos" : ativos+" usuários ativos";
+  const excedeu=Number.isFinite(p.usuarios) && ativos>p.usuarios;
+  appContent.innerHTML=`<div class="content">
+    <div class="card">
+      <h2>Planos e limites</h2>
+      <p class="muted">Plano atual da empresa <b>${esc(authState.empresa?authState.empresa.nome:"")}</b>:</p>
+      <div class="actions"><span class="plano-limite">Plano ${esc(p.nome)}</span><span class="plano-limite">${esc(uso)}</span><span class="plano-limite">Suporte ${esc(p.suporte.toLowerCase())}</span></div>
+      ${excedeu?`<div class="plano-aviso">Há mais contas ativas do que o plano permite. Nenhuma conta será desativada automaticamente; regularize a equipe para liberar novas ativações.</div>`:""}
+      <div class="plano-grid">${["solo","equipe","empresa"].map(planoCardHTML).join("")}</div>
+      <div class="plano-aviso">O plano é ativado pela Ross Tecnologia Digital após a contratação. O gerente não altera o próprio plano pelo aplicativo.</div>
+    </div>
+    <div class="card">
+      <h3>Comparativo dos planos</h3>
+      <table class="plano-tabela">
+        <thead><tr><th>Recurso / limite</th><th>Solo</th><th>Equipe</th><th>Empresa</th></tr></thead>
+        <tbody>
+          <tr><td>Usuários</td><td>1</td><td>Até 5</td><td>Ilimitados</td></tr>
+          <tr><td>Empresas (código AUD-XXXXXX)</td><td>1</td><td>1</td><td>1 por contrato</td></tr>
+          <tr><td>Checklists personalizados</td><td class="sim">Sim</td><td class="sim">Sim</td><td class="sim">Sim</td></tr>
+          <tr><td>Foto com carimbo de data e hora</td><td class="sim">Sim</td><td class="sim">Sim</td><td class="sim">Sim</td></tr>
+          <tr><td>Laudo em PDF com logo</td><td class="sim">Sim</td><td class="sim">Sim</td><td class="sim">Sim</td></tr>
+          <tr><td>Ações corretivas com status</td><td class="sim">Sim</td><td class="sim">Sim</td><td class="sim">Sim</td></tr>
+          <tr><td>Agenda e notificações</td><td class="nao">—</td><td class="sim">Sim</td><td class="sim">Sim</td></tr>
+          <tr><td>Gráficos e Balanço Geral Inteligente</td><td class="nao">—</td><td class="sim">Sim</td><td class="sim">Sim</td></tr>
+          <tr><td>Onboarding com checklist cadastrado</td><td class="nao">—</td><td class="nao">—</td><td class="sim">Sim</td></tr>
+          <tr><td>Suporte</td><td>Padrão</td><td>Padrão</td><td>Prioritário</td></tr>
+        </tbody>
+      </table>
+    </div>
+    ${atual==="empresa" && !db.checklists.some(c=>c.onboarding) ? `<div class="card"><h3>Onboarding da empresa</h3><p class="muted">Seu plano inclui o onboarding com um checklist cadastrado. Ele fica disponível na criação de novas vistorias.</p><button class="btn full" onclick="aplicarChecklistOnboarding()">Cadastrar checklist de onboarding</button></div>`:""}
+    <div class="card">
+      <h3>Vistorias e armazenamento</h3>
+      <p class="muted">Limite generoso definido na validação do piloto, conforme o uso real de vistorias por mês e volume de fotos. Não há bloqueio automático nesta fase.</p>
+    </div>
+    <div class="card">
+      <h3>Fica de fora em todos os planos (por enquanto)</h3>
+      <ul class="plano-fora">
+        <li>Integração com outros sistemas da empresa.</li>
+        <li>Personalização visual além do logo no laudo.</li>
+        <li>Desenvolvimento de recursos sob encomenda.</li>
+      </ul>
+      <p class="muted" style="margin-top:10px">Um pedido de integração ou recurso novo entra como demanda futura, sem prazo prometido.</p>
+    </div>
+  </div>`;
+  aplicarPlanoNaInterface();
+}
+
 function gravarSyncMeta(){
   if(activeStorageKey) localStorage.setItem(activeStorageKey+"_sync",JSON.stringify(syncMeta));
 }
@@ -1158,8 +1328,11 @@ async function buscarEmpresa(){
   const empresaId=authState.profile && authState.profile.company_id;
   if(!empresaId || !authState.client) return null;
   try{
-    const {data,error}=await authState.client.from(COMPANY_TABLE).select("id,nome,codigo").eq("id",empresaId).maybeSingle();
-    return error ? null : (data || null);
+    let resposta=await authState.client.from(COMPANY_TABLE).select("id,nome,codigo,plano").eq("id",empresaId).maybeSingle();
+    if(resposta.error && ["42703","PGRST204"].includes(resposta.error.code)){
+      resposta=await authState.client.from(COMPANY_TABLE).select("id,nome,codigo").eq("id",empresaId).maybeSingle();
+    }
+    return resposta.error ? null : (resposta.data || null);
   }catch(e){
     return null;
   }
@@ -1272,6 +1445,7 @@ async function carregarContaAutenticada(){
     aplicarPerfilAtual();
     authState.empresa=await buscarEmpresa();
     if(epoch!==authState.epoch) return;
+    aplicarPlanoNaInterface();
     await carregarLogoEmpresa();
     if(epoch!==authState.epoch) return;
     localStorage.setItem(activeStorageKey,JSON.stringify(db));
@@ -1563,6 +1737,9 @@ function setWide(wide){
 function navigate(view){
   if(!authState.ready){mostrarAcesso();return;}
   if(view==="gerencial" && !ehGerente()) return;
+  if(view==="planos" && !ehGerente()) return;
+  if(view==="agenda" && !recursoDoPlano("agenda")) return renderPlanoBloqueado("agenda");
+  if(view==="graficos" && !recursoDoPlano("graficos")) return renderPlanoBloqueado("graficos");
   iniciarNotificacoes();
   relatorioExterno=null;
   currentView = view;
@@ -1580,6 +1757,8 @@ function navigate(view){
   if(view==="equipe") renderEquipe();
   if(view==="config") renderConfig();
   if(view==="gerencial") renderGerencial();
+  if(view==="planos") renderPlanos();
+  aplicarPlanoNaInterface();
 }
 /* =========================================================
    PAINEL GERAL
@@ -2898,6 +3077,7 @@ function opcoesResponsavel(selecionadoId){
   return lista.map(p=>`<option value="${esc(p.id)}"${p.id===selecionadoId?" selected":""}>${esc(p.nome)}${p.cargo?" · "+esc(cargoExibicao(p.cargo)):""}</option>`).join("");
 }
 function renderAgenda(){
+  if(!recursoDoPlano("agenda")) return renderPlanoBloqueado("agenda");
   setWide(true);
   setTitle("📅 Agenda");
   const permissao=("Notification" in window)?Notification.permission:"unsupported";
@@ -3344,9 +3524,13 @@ async function renderEquipe(){
       authState.empresa=await buscarEmpresa();
       if(epoch!==authState.epoch || currentView!=="equipe") return;
     }
+    aplicarPlanoNaInterface();
+    const limite=limiteUsuarios(), ativos=contasAtivas();
+    const semVaga=Number.isFinite(limite) && ativos>=limite;
     const cargos=["Gerente Administrador","Supervisor","Gestor","Auditor","Vistoriador","Funcionário Autorizado","Coordenador"];
     appContent.innerHTML=`<div class="content">
       <h2>Contas e permissões</h2>
+      <p class="muted" style="margin-top:6px">Plano <b>${esc(dadosPlano().nome)}</b> · <span class="plano-limite">${ativos} de ${esc(rotuloLimite())}</span> ${semVaga?"· limite de contas ativas atingido":""}</p>
       ${authState.empresa?`<div class="company-block">
         <h3>🏢 ${esc(authState.empresa.nome)}</h3>
         <p class="muted">Código da empresa, usado pelos funcionários no cadastro:</p>
@@ -3366,7 +3550,8 @@ async function renderEquipe(){
             <div class="form-group"><label>Cargo</label><select name="cargo">${cargos.map(c=>`<option ${p.cargo===c?"selected":""}>${esc(c)}</option>`).join("")}</select></div>
             <div class="form-group"><label>Tipo de acesso</label><select name="acesso" ${propria?"disabled":""}><option value="funcionario" ${p.acesso==="funcionario"?"selected":""}>Funcionário: somente próprias vistorias</option><option value="gerente" ${p.acesso==="gerente"?"selected":""}>Gerente: todas as vistorias</option></select></div>
           </div>
-          <div class="team-options"><label><input name="ativo" type="checkbox" ${p.ativo?"checked":""} ${propria?"disabled":""}>Conta ativa</label><label><input name="pode_laudo" type="checkbox" ${p.pode_laudo?"checked":""}>Pode emitir laudos</label></div>
+          <div class="team-options"><label><input name="ativo" type="checkbox" ${p.ativo?"checked":""} ${propria || (!p.ativo && semVaga) ?"disabled":""}>Conta ativa</label><label><input name="pode_laudo" type="checkbox" ${p.pode_laudo?"checked":""}>Pode emitir laudos</label></div>
+          ${!p.ativo && semVaga ? `<p class="muted" style="margin-top:8px">Limite do plano ${esc(dadosPlano().nome)} atingido. <a href="#" onclick="navigate('planos');return false">Ver planos</a> para liberar mais contas.</p>` : ""}
           <button class="btn" style="margin-top:12px" type="submit">Salvar cadastro e permissões</button>
         </form>`;
       }).join("")}
@@ -3392,6 +3577,11 @@ async function salvarPerfilEquipe(event,id){
     pode_laudo:dados.has("pode_laudo")
   };
   if(!perfil.nome || !perfil.matricula) return;
+  const anterior=managerProfiles.find(p=>p.id===id);
+  if(perfil.ativo && anterior && !anterior.ativo){
+    const liberacao=podeAtivarConta(id);
+    if(!liberacao.ok){alert(liberacao.motivo);return;}
+  }
   botao.disabled=true;
   try{
     const {data,error}=await authState.client.from(PROFILE_TABLE).update(perfil).eq("id",id).select().single();
@@ -3808,6 +3998,7 @@ function abrirLaudoDeGrafico(ownerId,audId){
 }
 function renderGraficos(){
   if(!authState.ready) return;
+  if(!recursoDoPlano("graficos")) return renderPlanoBloqueado("graficos");
   setWide(true);
   setTitle("📊 Gráficos e Balanço Geral");
   if(ehGerente() && graficosFiltro.escopo==="equipe" && !graficosCache.carregado){
@@ -4154,6 +4345,12 @@ function renderConfig(){
   const gerente = ehGerente();
   appContent.innerHTML = `
     <div class="content">
+      ${gerente?`<div class="card">
+        <h3>Plano da empresa</h3>
+        <p class="muted">Plano atual: <b>${esc(dadosPlano().nome)}</b> · <span class="plano-limite">${contasAtivas()} de ${esc(rotuloLimite())}</span></p>
+        <p class="muted">${esc(dadosPlano().resumo)}</p>
+        <div class="actions"><button class="btn secondary" onclick="navigate('planos')">Ver planos e limites</button></div>
+      </div>`:""}
       <div class="card">
         <h3>Conta e sincronização</h3>
         <p class="muted">${esc(authState.user.email)} · ${gerente?"Gerente":"Funcionário"}</p>
