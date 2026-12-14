@@ -740,8 +740,8 @@ body.dark .plano-aviso{background:#1e293b;color:#fde68a}
     <p class="muted" id="authSubtitle">Suas vistorias, no seu acesso. A gerência acompanha toda a equipe.</p>
     <form id="loginForm" onsubmit="entrarConta(event)">
       <div class="form-group">
-        <label for="loginEmail">E-mail</label>
-        <input id="loginEmail" type="email" autocomplete="username" inputmode="email" required>
+        <label for="loginMatricula">Matrícula</label>
+        <input id="loginMatricula" type="text" autocomplete="username" autocapitalize="characters" placeholder="Ex: 01234-ABCD" required>
       </div>
       <div class="form-group">
         <label for="loginPassword">Senha</label>
@@ -751,7 +751,7 @@ body.dark .plano-aviso{background:#1e293b;color:#fde68a}
         </div>
       </div>
       <button class="btn full" id="loginSubmit" type="submit" disabled>Conectando...</button>
-      <button class="btn secondary full" type="button" onclick="recuperarSenha()">Esqueci minha senha</button>
+      <p class="muted" style="text-align:center;font-size:12px;margin-top:6px">Sem e-mail: use a matrícula e a senha cadastradas. Para trocar a senha, entre e use Configurações.</p>
       <button class="btn secondary full" type="button" onclick="mostrarCadastro(true)">Registre-se</button>
       <button class="btn secondary full" type="button" onclick="mostrarCadastro(true,'empresa')">Sou gerente — criar a minha empresa</button>
     </form>
@@ -762,11 +762,7 @@ body.dark .plano-aviso{background:#1e293b;color:#fde68a}
       </div>
       <div class="form-group">
         <label for="signupMatricula">Matrícula</label>
-        <input id="signupMatricula" type="text" autocomplete="off" maxlength="40" required>
-      </div>
-      <div class="form-group">
-        <label for="signupEmail">E-mail</label>
-        <input id="signupEmail" type="email" autocomplete="email" inputmode="email" required>
+        <input id="signupMatricula" type="text" autocomplete="off" autocapitalize="characters" maxlength="40" placeholder="Ex: 01234-ABCD" required>
       </div>
       <div class="form-group">
         <label for="signupPassword">Senha (no mínimo 8 caracteres)</label>
@@ -784,18 +780,6 @@ body.dark .plano-aviso{background:#1e293b;color:#fde68a}
       <button class="btn full" id="signupSubmit" type="submit"><span id="signupBtnText">Criar minha conta</span></button>
       <button class="btn secondary full" type="button" onclick="mostrarCadastro(false)">Já tenho conta</button>
       <p class="muted" id="signupNota" style="margin-top:12px">Após o cadastro, o gerente da empresa precisa liberar seu acesso em Equipe e Permissões antes do primeiro uso.</p>
-    </form>
-    <form id="passwordForm" class="hidden" onsubmit="definirNovaSenha(event)">
-      <div class="form-group">
-        <label for="newPassword">Nova senha (no mínimo 8 caracteres)</label>
-        <input id="newPassword" type="password" autocomplete="new-password" minlength="8" required>
-      </div>
-      <div class="form-group">
-        <label for="confirmPassword">Repita a nova senha</label>
-        <input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" required>
-      </div>
-      <button class="btn full" id="passwordSubmit" type="submit">Salvar nova senha</button>
-      <button class="btn secondary full" type="button" onclick="sairConta()">Voltar ao acesso</button>
     </form>
     <!-- Tela da empresa: aparece quando a conta ainda não pertence a nenhuma empresa -->
     <form id="companyForm" class="hidden" onsubmit="event.preventDefault()">
@@ -890,7 +874,7 @@ body.dark .plano-aviso{background:#1e293b;color:#fde68a}
    ========================================================= */
 /* Versão do app: aumente este número a cada index.html publicado no GitHub.
    O APK não precisa ser gerado de novo; ele passa a mostrar a versão nova sozinho. */
-const APP_VERSAO = "1.7.0";
+const APP_VERSAO = "1.8.0";
 const APP_DATA_VERSAO = "2026-12-14";
 const SUPABASE_URL = "https://tsafmxsvzlfdrkdcdafw.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_QcmpUukIcqDEHuydw3SPpg_BXktOYjq";
@@ -1174,8 +1158,8 @@ function mensagemAuth(texto,erro=false){
   el.classList.toggle("error",erro);
 }
 function erroLegivel(error){
-  if(error && error.code==="invalid_credentials") return "E-mail ou senha incorretos.";
-  if(error && error.code==="email_not_confirmed") return "Confirme seu e-mail antes de entrar.";
+  if(error && error.code==="invalid_credentials") return "Matrícula ou senha incorretos.";
+  if(error && error.code==="email_not_confirmed") return "Confirme seu e-mail antes de entrar. (Desligue a confirmação de e-mail no Supabase.)";
   if(error && error.code==="over_request_rate_limit") return "Muitas tentativas. Aguarde um pouco e tente novamente.";
   if(error && ["PGRST202","PGRST205","42883","42P01"].includes(error.code)){
     return "Serviço temporariamente indisponível. Tente novamente em instantes ou avise o suporte técnico.";
@@ -1188,7 +1172,7 @@ function mostrarAcesso(texto="",erro=false){
   document.getElementById("authScreen").classList.remove("hidden");
   document.getElementById("loginForm").classList.toggle("hidden",authState.recovery || pendente);
   document.getElementById("signupForm").classList.add("hidden");
-  document.getElementById("passwordForm").classList.toggle("hidden",!authState.recovery);
+
   document.getElementById("companyForm").classList.toggle("hidden",!pendente);
   document.getElementById("authTitle").textContent = authState.recovery ? "Defina sua nova senha" : pendente ? "Cadastre sua empresa" : "Entre na sua conta";
   document.getElementById("authSubtitle").textContent = pendente
@@ -1229,16 +1213,27 @@ function mostrarCadastro(abrir, modo){
   mensagemAuth(abrir ? (signupModoEmpresa ? "Preencha seus dados. Você criará a sua empresa depois do cadastro." : "Preencha seus dados. O gerente libera o acesso depois do cadastro.") : "");
   if(abrir) document.getElementById("signupNome").focus();
 }
+/* Matrícula é o identificador: deriva um e-mail INTERNO que o Supabase exige — nenhum e-mail é enviado.
+   Matrículas antigas com e-mail real continuam entrando (se o campo contém "@", é usado como vem). */
+function emailInterno(matricula){
+  const chave = String(matricula || "").trim().toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");
+  return chave ? chave + "@auditor-pro.com" : "";
+}
+function identificadorLogin(valor){
+  const bruto = String(valor || "").trim();
+  return bruto.includes("@") ? bruto.toLowerCase() : emailInterno(bruto);
+}
 async function registrarConta(event){
   event.preventDefault();
   if(!authState.client){mensagemAuth("Aguarde a conexão com o servidor.",true);return;}
   const nome=document.getElementById("signupNome").value.trim();
   const matricula=document.getElementById("signupMatricula").value.trim();
-  const email=document.getElementById("signupEmail").value.trim();
   const senha=document.getElementById("signupPassword").value;
   const confirmar=document.getElementById("signupConfirm").value;
   const codigo=document.getElementById("signupCodigo").value.trim().toUpperCase();
   if(senha!==confirmar){mensagemAuth("As duas senhas precisam ser iguais.",true);return;}
+  if(!emailInterno(matricula)){mensagemAuth("A matrícula deve ter letras ou números (ex: 01234-ABCD).",true);return;}
   if(!signupModoEmpresa && !codigo){mensagemAuth("Digite o código da empresa fornecido pelo gerente.",true);return;}
   const botao=document.getElementById("signupSubmit");
   botao.disabled=true;
@@ -1259,29 +1254,27 @@ async function registrarConta(event){
     }
     mensagemAuth("Criando sua conta...");
     const {data,error}=await authState.client.auth.signUp({
-      email,
+      email:emailInterno(matricula),
       password:senha,
       options:{
         data: signupModoEmpresa
           ? {name:nome,matricula}
           : {name:nome,matricula,company_code:codigo},
-        emailRedirectTo:location.origin+location.pathname
       }
     });
     if(error) throw error;
     document.getElementById("signupForm").reset();
-    // Com confirmação de e-mail ativa no Supabase, a sessão vem vazia até o clique no link.
     if(data && data.session){
       ignorarEventosAte=Date.now()+3000;
       await authState.client.auth.signOut({scope:"local"});
     }
     mostrarCadastro(false);
-    document.getElementById("loginEmail").value=email;
+    document.getElementById("loginMatricula").value=matricula;
     mensagemAuth(signupModoEmpresa
-      ? "Conta criada. Depois de confirmar o e-mail, entre e crie a sua empresa — você será o gerente dela."
-      : "Conta criada"+(empresaNome?" para a empresa "+empresaNome:"")+". Se receber um e-mail de confirmação, clique no link. Depois avise o gerente para liberar seu acesso em Equipe e Permissões.");
+      ? "Conta criada. Entre com sua matrícula e senha e crie a sua empresa — você será o gerente dela."
+      : "Conta criada"+(empresaNome?" para a empresa "+empresaNome:"")+". Depois avise o gerente para liberar seu acesso em Equipe e Permissões.");
   }catch(error){
-    mensagemAuth(error && error.code==="user_already_exists" ? "Este e-mail já está cadastrado. Use Entrar ou Esqueci minha senha." : erroLegivel(error),true);
+    mensagemAuth(error && error.code==="user_already_exists" ? "Esta matrícula já está cadastrada. Use Entrar." : erroLegivel(error),true);
   }finally{botao.disabled=false;}
 }
 function bloquearConta(){
@@ -1339,46 +1332,13 @@ async function entrarConta(event){
   mensagemAuth("Validando acesso...");
   try{
     const {error}=await authState.client.auth.signInWithPassword({
-      email:document.getElementById("loginEmail").value.trim(),
+      email:identificadorLogin(document.getElementById("loginMatricula").value),
       password:document.getElementById("loginPassword").value
     });
     if(error) throw error;
     document.getElementById("loginPassword").value="";
     await carregarContaAutenticada();
   }catch(error){mostrarAcesso(erroLegivel(error),true);}
-  finally{botao.disabled=false;}
-}
-async function recuperarSenha(){
-  if(!authState.client) return mensagemAuth("Aguarde a conexão com o servidor.",true);
-  const campo=document.getElementById("loginEmail");
-  if(!campo.value.trim() || !campo.checkValidity()){campo.reportValidity();campo.focus();return;}
-  mensagemAuth("Solicitando e-mail de recuperação...");
-  try{
-    const {error}=await authState.client.auth.resetPasswordForEmail(campo.value.trim(),{
-      redirectTo:location.origin+location.pathname+"?auth=recovery"
-    });
-    if(error) throw error;
-    mensagemAuth("Se o e-mail estiver cadastrado, você receberá as instruções para trocar a senha. Confira também o spam.");
-  }catch(error){mensagemAuth(erroLegivel(error),true);}
-}
-async function definirNovaSenha(event){
-  event.preventDefault();
-  if(!authState.client){mensagemAuth("Sem conexão com o servidor. Recarregue a página.",true);return;}
-  const senha=document.getElementById("newPassword").value;
-  if(senha!==document.getElementById("confirmPassword").value){mensagemAuth("As duas senhas precisam ser iguais.",true);return;}
-  const botao=document.getElementById("passwordSubmit");
-  botao.disabled=true;
-  try{
-    const {error}=await authState.client.auth.updateUser({password:senha});
-    if(error) throw error;
-    authState.recovery=false;
-    document.getElementById("passwordForm").reset();
-    history.replaceState(null,"",location.pathname);
-    ignorarEventosAte=Date.now()+3000;
-    await authState.client.auth.signOut({scope:"local"});
-    bloquearConta();
-    mostrarAcesso("Senha atualizada. Entre com a nova senha.");
-  }catch(error){mensagemAuth(erroLegivel(error),true);}
   finally{botao.disabled=false;}
 }
 /* =========================================================
@@ -1470,7 +1430,7 @@ async function carregarContaAutenticada(){
   const epoch=++authState.epoch;
   try{
     const {data:identidade,error:erroIdentidade}=await authState.client.auth.getUser();
-    if(erroIdentidade || !identidade.user) throw new Error("Entre com seu e-mail e senha. É necessária internet para validar a sessão.");
+    if(erroIdentidade || !identidade.user) throw new Error("Entre com sua matrícula e senha. É necessária internet para validar a sessão.");
     const usuario=identidade.user;
     const {data:perfil,error:erroPerfil}=await authState.client.from(PROFILE_TABLE).select("*").eq("id",usuario.id).single();
     if(erroPerfil || !perfil) throw new Error("O perfil de acesso ainda não está disponível. Avise o responsável pelo sistema.");
@@ -1526,7 +1486,7 @@ async function carregarContaAutenticada(){
     document.getElementById("authScreen").classList.add("hidden");
     document.getElementById("appShell").classList.remove("hidden");
     document.getElementById("managerMenu").classList.toggle("hidden",!ehGestor());
-    document.getElementById("sessionInfo").innerHTML=`<strong>${esc(perfil.nome || usuario.email)}</strong>${esc(usuario.email)}
+    document.getElementById("sessionInfo").innerHTML=`<strong>${esc(perfil.nome || "—")}</strong>Matrícula: ${esc(perfil.matricula || "—")}
 ${rotuloAcesso()} · ${ehGestor()?"acesso à equipe":"vistorias próprias"}${authState.empresa?`<br>🏢 ${esc(authState.empresa.nome)}`:""}`;
     applySettings();
     navigate("painel");
@@ -3274,7 +3234,7 @@ async function adicionarAgenda(){
     if(responsavelId!==authState.user.id){
       const {data:notificacao,error:erroNot}=await authState.client.from("auditor_pro_notificacoes").insert({
         usuario_id:responsavelId,agenda_id:inserido.id,tipo:"agenda_nova",titulo:"Nova vistoria agendada para você",
-        corpo:tipo+" · "+local+" · "+rotuloData(data)+" · marcada por "+(authState.profile.nome||authState.user.email)
+        corpo:tipo+" · "+local+" · "+rotuloData(data)+" · marcada por "+(authState.profile.nome||authState.profile.matricula)
       }).select("id").single();
       if(!erroNot && notificacao){
         chamarFuncaoNotificacoes({acao:"agenda_nova",agenda_id:inserido.id,notificacao_id:notificacao.id}).catch(()=>{});
@@ -3637,7 +3597,7 @@ async function renderEquipe(){
       ${managerProfiles.map(p=>{
         const propria=p.id===authState.user.id;
         return `<form class="team-form" onsubmit="salvarPerfilEquipe(event,'${esc(p.id)}')">
-          <h3 style="margin-bottom:10px">${esc(p.email)}${propria?" (sua conta)":""} ${!p.ativo?`<span class="badge warn">Pendente de liberação</span>`:""}</h3>
+          <h3 style="margin-bottom:10px">${esc(p.matricula || p.nome || "Sem matrícula")}${propria?" (sua conta)":""} ${!p.ativo?`<span class="badge warn">Pendente de liberação</span>`:""}</h3>
           <div class="grid">
             <div class="form-group"><label>Nome completo</label><input name="nome" value="${esc(p.nome)}" maxlength="120" required></div>
             <div class="form-group"><label>Matrícula</label><input name="matricula" value="${esc(p.matricula)}" maxlength="40" required></div>
@@ -3709,7 +3669,7 @@ async function renderGerencial(pagina=managerPage){
       ${managerRows.length?managerRows.map(conta=>{
         const perfil=managerProfiles.find(p=>p.id===conta.owner_id);
         const auditorias=Array.isArray(conta.dados.auditorias)?conta.dados.auditorias:[];
-        return `<section style="margin-top:22px"><h3>${esc(perfil?perfil.nome || perfil.email:conta.owner_id)}</h3><p class="muted">${esc(perfil?perfil.email:"")} · Último envio: ${esc(dataHora(conta.updated_at))}</p>
+        return `<section style="margin-top:22px"><h3>${esc(perfil?perfil.nome || perfil.matricula || conta.owner_id:conta.owner_id)}</h3><p class="muted">${esc(perfil?perfil.matricula || "" : "")} · Último envio: ${esc(dataHora(conta.updated_at))}</p>
           ${auditorias.length?auditorias.slice().reverse().map(a=>`<div class="manager-record"><div><b>${esc(a.tipo)}</b><p class="muted">${esc(a.local)} · ${esc(dataHora(a.finalizadoEm))} · ${esc(a.nomeFuncionario)}</p></div><button class="btn secondary" style="margin-top:8px" onclick="abrirLaudoGerencial('${esc(conta.owner_id)}','${esc(a.id)}')">Abrir laudo</button></div>`).join(""):`<p class="muted" style="margin-top:10px">Nenhuma vistoria concluída nesta conta.</p>`}
         </section>`;
       }).join(""):`<p class="muted">Nenhuma conta sincronizada nesta página.</p>`}
@@ -3767,7 +3727,7 @@ async function carregarDadosGraficos(forcar=false){
 }
 function coletarFontesGraficos(){
   const meuId=authState.user ? authState.user.id : "";
-  const meuNome=(authState.profile && authState.profile.nome) || (authState.user && authState.user.email) || "Minha conta";
+  const meuNome=(authState.profile && authState.profile.nome) || (authState.profile && authState.profile.matricula) || "Minha conta";
   const escopoEquipe=ehGestor() && graficosFiltro.escopo==="equipe";
   const auditorias=[];
   const acoes=[];
@@ -3785,7 +3745,7 @@ function coletarFontesGraficos(){
     let incluiuProprio=false;
     graficosCache.contas.forEach(conta=>{
       const perfil=graficosCache.perfis.find(p=>p.id===conta.owner_id);
-      const nome=(perfil && (perfil.nome || perfil.email)) || conta.owner_id;
+      const nome=(perfil && (perfil.nome || perfil.matricula)) || conta.owner_id;
       if(conta.owner_id===meuId){
         adicionarConta(meuId,meuNome,db);
         incluiuProprio=true;
@@ -4441,7 +4401,7 @@ function renderConfig(){
       </div>`:""}
       <div class="card">
         <h3>Conta e sincronização</h3>
-        <p class="muted">${esc(authState.user.email)} · ${rotuloAcesso()}</p>
+        <p class="muted">${esc(authState.profile ? authState.profile.nome : "")} · Matrícula: ${esc(authState.profile ? authState.profile.matricula : "")} · ${rotuloAcesso()}</p>
         ${authState.empresa?`<p class="muted">Empresa: <b>${esc(authState.empresa.nome)}</b>${gerente?` · código <b>${esc(authState.empresa.codigo)}</b>`:""}</p>`:""}
         <p class="muted">Versão do app: <b>v${esc(APP_VERSAO)}</b> (${esc(APP_DATA_VERSAO)}) · ${esc(descreverPlataforma())}</p>
         <p class="muted">${syncMeta.pending?"Há alterações locais aguardando envio.":"Nenhuma alteração local pendente."} Sua conta tem uma cópia separada neste aparelho. Para entrar, é necessária conexão com a internet.</p>
@@ -4463,6 +4423,16 @@ function renderConfig(){
             </div>
           </div>
         </div>` : ""}
+      <div class="card">
+        <h3>Trocar minha senha</h3>
+        <p class="muted" style="margin-bottom:10px">Troca diretamente na conta — sem e-mail.</p>
+        <div class="form-group">
+          <label for="trocarSenhaInput">Nova senha (no mínimo 8 caracteres)</label>
+          <input id="trocarSenhaInput" type="password" autocomplete="new-password" minlength="8">
+        </div>
+        <button class="btn secondary" onclick="trocarSenha()">Salvar nova senha</button>
+        <p id="trocarSenhaMsg" class="muted" style="margin-top:8px"></p>
+      </div>
       <div class="card">
         <h3>Aparência do Aplicativo</h3>
         <div class="form-group">
@@ -4506,6 +4476,22 @@ async function sincronizarAgora(){
   const ok=await sincronizarConta();
   if(authState.ready && currentView==="config") renderConfig();
   if(!ok && syncMeta.pending) alert("O envio continua pendente. Confira sua conexão com a internet. Seus dados continuam salvos neste aparelho.");
+}
+async function trocarSenha(){
+  const input = document.getElementById("trocarSenhaInput");
+  const msg = document.getElementById("trocarSenhaMsg");
+  const senha = String(input.value || "");
+  if(senha.length < 8){ if(msg) msg.textContent="A senha precisa ter pelo menos 8 caracteres."; return; }
+  if(msg) msg.textContent = "Salvando...";
+  try{
+    const {error} = await authState.client.auth.updateUser({password: senha});
+    if(error) throw error;
+    input.value = "";
+    if(msg) msg.textContent = "✅ Senha atualizada com sucesso.";
+    definirStatusSync("Senha atualizada");
+  }catch(error){
+    if(msg) msg.textContent = "❌ " + erroLegivel(error);
+  }
 }
 function alterarFonte(valor){
   db.configuracoes.fonte = Number(valor);
@@ -4983,7 +4969,6 @@ async function abrirPDFDaNuvem(id){
 async function inicializarSupabase(){
   try{
     await carregarBiblioteca("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2");
-    authState.recovery=new URLSearchParams(location.search).get("auth")==="recovery" || /type=recovery/.test(location.hash);
     authState.client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{
       auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
     });
@@ -4994,11 +4979,7 @@ async function inicializarSupabase(){
       if(evento==="SIGNED_OUT"){
         authState.recovery=false;
         bloquearConta();
-      }else if(evento==="PASSWORD_RECOVERY"){
-        bloquearConta();
-        authState.recovery=true;
-        setTimeout(()=>mostrarAcesso("Escolha uma nova senha para continuar."),0);
-      }else if((evento==="SIGNED_IN" || evento==="TOKEN_REFRESHED") && sessao && !authState.recovery){
+      }else if((evento==="SIGNED_IN" || evento==="TOKEN_REFRESHED") && sessao){
         if(authState.user && authState.user.id!==sessao.user.id) bloquearConta();
         if(!authState.ready && !authState.empresaPendente) setTimeout(()=>carregarContaAutenticada(),0);
       }
@@ -5008,8 +4989,7 @@ async function inicializarSupabase(){
     document.getElementById("loginSubmit").onclick=null;
     const {data:{session},error}=await authState.client.auth.getSession();
     if(error) throw error;
-    if(authState.recovery){mostrarAcesso(session?"Escolha uma nova senha.":"O link expirou ou é inválido. Solicite outro e-mail de recuperação.",!session);}
-    else if(session) await carregarContaAutenticada();
+    if(session) await carregarContaAutenticada();
     else mostrarAcesso();
   }catch(error){
     mostrarAcesso(erroLegivel(error),true);
