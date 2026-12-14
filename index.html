@@ -1413,6 +1413,9 @@ async function criarEmpresa(){
   botao.disabled=true;
   mensagemAuth("Criando a empresa...");
   try{
+    // Ativa a conta ANTES da empresa existir (só contas sem empresa já conseguem ativar a própria).
+    // Ignoramos o erro aqui: se a função ainda não estiver pronta no banco, segue e tenta criar a empresa.
+    try{ await authState.client.rpc("auditor_pro_ativar_gerente"); }catch(e){}
     const {data,error}=await authState.client.rpc("auditor_pro_criar_empresa",{p_nome:nome});
     if(error) throw error;
     document.getElementById("companyCreate").classList.add("hidden");
@@ -1471,15 +1474,11 @@ async function carregarContaAutenticada(){
     const usuario=identidade.user;
     const {data:perfil,error:erroPerfil}=await authState.client.from(PROFILE_TABLE).select("*").eq("id",usuario.id).single();
     if(erroPerfil || !perfil) throw new Error("O perfil de acesso ainda não está disponível. Avise o responsável pelo sistema.");
-    if(!perfil.ativo){
-      ignorarEventosAte=Date.now()+3000;
-      await authState.client.auth.signOut({scope:"local"});
-      throw new Error("Sua conta foi criada, mas ainda não está liberada. Peça ao gerente para ativá-la em Equipe e Permissões.");
-    }
     if(epoch!==authState.epoch) return;
     authState.user=usuario;
     authState.profile=perfil;
-    // Empresa: se a coluna company_id existir e estiver vazia, a conta ainda não pertence a nenhuma empresa.
+    // Empresa primeiro: se a conta não pertence a nenhuma empresa, mostra a tela de cadastro da empresa
+    // (é o fluxo da conta de gerente que cria a primeira empresa). Sem este check a tela nunca aparecia.
     if(Object.prototype.hasOwnProperty.call(perfil,"company_id") && !perfil.company_id){
       authState.empresaPendente=true;
       authState.empresa=null;
@@ -1487,6 +1486,11 @@ async function carregarContaAutenticada(){
       redefinirFormularioEmpresa();
       mostrarAcesso("Você ainda não está vinculado a uma empresa. Crie a sua ou use o código enviado pelo gerente.");
       return;
+    }
+    if(!perfil.ativo){
+      ignorarEventosAte=Date.now()+3000;
+      await authState.client.auth.signOut({scope:"local"});
+      throw new Error("Sua conta foi criada, mas ainda não está liberada. Peça ao gerente para ativá-la em Equipe e Permissões.");
     }
     authState.empresaPendente=false;
     activeStorageKey="auditor_pro_user_"+usuario.id+"_v1";
