@@ -753,6 +753,7 @@ body.dark .plano-aviso{background:#1e293b;color:#fde68a}
       <button class="btn full" id="loginSubmit" type="submit" disabled>Conectando...</button>
       <button class="btn secondary full" type="button" onclick="recuperarSenha()">Esqueci minha senha</button>
       <button class="btn secondary full" type="button" onclick="mostrarCadastro(true)">Registre-se</button>
+      <button class="btn secondary full" type="button" onclick="mostrarCadastro(true,'empresa')">Sou gerente — criar a minha empresa</button>
     </form>
     <form id="signupForm" class="hidden" onsubmit="registrarConta(event)">
       <div class="form-group">
@@ -775,14 +776,14 @@ body.dark .plano-aviso{background:#1e293b;color:#fde68a}
         <label for="signupConfirm">Repita a senha</label>
         <input id="signupConfirm" type="password" autocomplete="new-password" minlength="8" required>
       </div>
-      <div class="form-group">
+      <div class="form-group" id="signupCodigoGroup">
         <label for="signupCodigo">Código da empresa</label>
         <input id="signupCodigo" type="text" autocomplete="off" autocapitalize="characters" maxlength="12" placeholder="Ex: AUD-7XK2M9" required>
         <p class="muted" style="margin-top:6px">Peça o código ao gerente da sua empresa.</p>
       </div>
-      <button class="btn full" id="signupSubmit" type="submit">Criar minha conta</button>
+      <button class="btn full" id="signupSubmit" type="submit"><span id="signupBtnText">Criar minha conta</span></button>
       <button class="btn secondary full" type="button" onclick="mostrarCadastro(false)">Já tenho conta</button>
-      <p class="muted" style="margin-top:12px">Após o cadastro, o gerente da empresa precisa liberar seu acesso em Equipe e Permissões antes do primeiro uso.</p>
+      <p class="muted" id="signupNota" style="margin-top:12px">Após o cadastro, o gerente da empresa precisa liberar seu acesso em Equipe e Permissões antes do primeiro uso.</p>
     </form>
     <form id="passwordForm" class="hidden" onsubmit="definirNovaSenha(event)">
       <div class="form-group">
@@ -889,8 +890,8 @@ body.dark .plano-aviso{background:#1e293b;color:#fde68a}
    ========================================================= */
 /* Versão do app: aumente este número a cada index.html publicado no GitHub.
    O APK não precisa ser gerado de novo; ele passa a mostrar a versão nova sozinho. */
-const APP_VERSAO = "1.6.1";
-const APP_DATA_VERSAO = "2026-12-08";
+const APP_VERSAO = "1.7.0";
+const APP_DATA_VERSAO = "2026-12-14";
 const SUPABASE_URL = "https://tsafmxsvzlfdrkdcdafw.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_QcmpUukIcqDEHuydw3SPpg_BXktOYjq";
 const CLOUD_TABLE = "auditor_pro_workspaces";
@@ -1195,13 +1196,37 @@ function mostrarAcesso(texto="",erro=false){
     : "Suas vistorias, no seu acesso. A gerência acompanha toda a equipe.";
   mensagemAuth(texto,erro);
 }
-function mostrarCadastro(abrir){
+let signupModoEmpresa = false;
+function setModoCadastro(modoEmpresa){
+  signupModoEmpresa = !!modoEmpresa;
+  const codigoGroup = document.getElementById("signupCodigoGroup");
+  const codigoInput = document.getElementById("signupCodigo");
+  const btnText = document.getElementById("signupBtnText");
+  const nota = document.getElementById("signupNota");
+  if(codigoGroup) codigoGroup.classList.toggle("hidden", signupModoEmpresa);
+  if(codigoInput){
+    codigoInput.required = !signupModoEmpresa;
+    codigoInput.disabled = signupModoEmpresa;
+    if(signupModoEmpresa) codigoInput.value = "";
+  }
+  if(btnText) btnText.textContent = signupModoEmpresa ? "Criar conta de gerente" : "Criar minha conta";
+  if(nota) nota.textContent = signupModoEmpresa
+    ? "Você será o gerente da empresa. Depois do cadastro, crie a sua empresa e defina o código de acesso para a equipe."
+    : "Após o cadastro, o gerente da empresa precisa liberar seu acesso em Equipe e Permissões antes do primeiro uso.";
+}
+function mostrarCadastro(abrir, modo){
   if(authState.recovery || authState.empresaPendente) return;
   document.getElementById("companyForm").classList.add("hidden");
   document.getElementById("loginForm").classList.toggle("hidden",abrir);
   document.getElementById("signupForm").classList.toggle("hidden",!abrir);
-  document.getElementById("authTitle").textContent = abrir ? "Crie sua conta" : "Entre na sua conta";
-  mensagemAuth(abrir ? "Preencha seus dados. O gerente libera o acesso depois do cadastro." : "");
+  setModoCadastro(modo === "empresa");
+  document.getElementById("authTitle").textContent = abrir ? (signupModoEmpresa ? "Crie sua empresa" : "Crie sua conta") : "Entre na sua conta";
+  document.getElementById("authSubtitle").textContent = abrir
+    ? (signupModoEmpresa
+      ? "Você vai cadastrar a conta de gerente e depois criar a empresa."
+      : "Use o código da empresa que o gerente te passou.")
+    : "Suas vistorias, no seu acesso. A gerência acompanha toda a equipe.";
+  mensagemAuth(abrir ? (signupModoEmpresa ? "Preencha seus dados. Você criará a sua empresa depois do cadastro." : "Preencha seus dados. O gerente libera o acesso depois do cadastro.") : "");
   if(abrir) document.getElementById("signupNome").focus();
 }
 async function registrarConta(event){
@@ -1214,28 +1239,32 @@ async function registrarConta(event){
   const confirmar=document.getElementById("signupConfirm").value;
   const codigo=document.getElementById("signupCodigo").value.trim().toUpperCase();
   if(senha!==confirmar){mensagemAuth("As duas senhas precisam ser iguais.",true);return;}
-  if(!codigo){mensagemAuth("Digite o código da empresa fornecido pelo gerente.",true);return;}
+  if(!signupModoEmpresa && !codigo){mensagemAuth("Digite o código da empresa fornecido pelo gerente.",true);return;}
   const botao=document.getElementById("signupSubmit");
   botao.disabled=true;
-  mensagemAuth("Conferindo o código da empresa...");
+  mensagemAuth(signupModoEmpresa ? "Criando sua conta..." : "Conferindo o código da empresa...");
   try{
-    // Confere o código antes de criar a conta. Se o banco ainda não tiver a função (SQL antigo), segue sem empresa.
+    // Confere o código antes de criar a conta (não necessário para o gerente que cria a empresa nova).
     let empresaNome="";
-    const {data:empresa,error:erroCodigo}=await authState.client.rpc("auditor_pro_empresa_por_codigo",{p_codigo:codigo});
-    if(erroCodigo){
-      if(!["PGRST202","42883"].includes(erroCodigo.code)) throw erroCodigo;
-    }else if(!empresa){
-      mensagemAuth("Código da empresa inválido. Peça o código ao gerente.",true);
-      return;
-    }else{
-      empresaNome=String(empresa);
+    if(!signupModoEmpresa){
+      const {data:empresa,error:erroCodigo}=await authState.client.rpc("auditor_pro_empresa_por_codigo",{p_codigo:codigo});
+      if(erroCodigo){
+        if(!["PGRST202","42883"].includes(erroCodigo.code)) throw erroCodigo;
+      }else if(!empresa){
+        mensagemAuth("Código da empresa inválido. Peça o código ao gerente.",true);
+        return;
+      }else{
+        empresaNome=String(empresa);
+      }
     }
     mensagemAuth("Criando sua conta...");
     const {data,error}=await authState.client.auth.signUp({
       email,
       password:senha,
       options:{
-        data:{name:nome,matricula,company_code:codigo},
+        data: signupModoEmpresa
+          ? {name:nome,matricula}
+          : {name:nome,matricula,company_code:codigo},
         emailRedirectTo:location.origin+location.pathname
       }
     });
@@ -1248,7 +1277,9 @@ async function registrarConta(event){
     }
     mostrarCadastro(false);
     document.getElementById("loginEmail").value=email;
-    mensagemAuth("Conta criada"+(empresaNome?" para a empresa "+empresaNome:"")+". Se receber um e-mail de confirmação, clique no link. Depois avise o gerente para liberar seu acesso em Equipe e Permissões.");
+    mensagemAuth(signupModoEmpresa
+      ? "Conta criada. Depois de confirmar o e-mail, entre e crie a sua empresa — você será o gerente dela."
+      : "Conta criada"+(empresaNome?" para a empresa "+empresaNome:"")+". Se receber um e-mail de confirmação, clique no link. Depois avise o gerente para liberar seu acesso em Equipe e Permissões.");
   }catch(error){
     mensagemAuth(error && error.code==="user_already_exists" ? "Este e-mail já está cadastrado. Use Entrar ou Esqueci minha senha." : erroLegivel(error),true);
   }finally{botao.disabled=false;}
