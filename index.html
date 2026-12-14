@@ -684,7 +684,6 @@ body.dark .pill-num.na{background:#334155;color:#cbd5e1}
   .correction-entry{break-inside:avoid!important;page-break-inside:avoid!important}
   body{background:#fff!important;color:#000!important;font-size:10pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
-
 /* PLANOS E LIMITES */
 .plano-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px;margin-top:14px}
 .plano-card{border:1px solid var(--border);border-radius:12px;padding:16px;background:var(--surface);display:flex;flex-direction:column;gap:8px;position:relative}
@@ -711,6 +710,23 @@ body.dark .plano-aviso{background:#1e293b;color:#fde68a}
 .plano-limite{display:inline-block;padding:3px 8px;border-radius:99px;background:var(--surface2);border:1px solid var(--border);color:var(--text);font-size:12px;font-weight:700}
 .plano-fora{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:7px;font-size:13px;line-height:1.5}
 .plano-fora li::before{content:"—";color:var(--danger);font-weight:800;margin-right:7px}
+/* RODAPÉ DO MENU LATERAL */
+.sidebar-footer{margin-top:14px;border-top:1px solid #334155;padding-top:12px}
+.sidebar-meta{font-size:11px;color:#94a3b8;margin-top:8px;margin-bottom:0;line-height:1.6}
+.sidebar-ross{margin-top:12px;text-align:center;font-size:12px;font-weight:800;color:#e2e8f0;letter-spacing:.3px}
+/* MAQUINÁRIO */
+.badge.danger{background:#fee2e2;color:#991b1b}
+.maq-bar{height:12px;border-radius:99px;background:var(--surface2);border:1px solid var(--border);overflow:hidden;margin:10px 0 8px}
+.maq-bar-fill{height:100%;border-radius:99px;transition:width .3s ease}
+.maq-bar-fill.ok{background:var(--success)}
+.maq-bar-fill.warn{background:var(--warning)}
+.maq-bar-fill.danger{background:var(--danger)}
+.maq-details{margin-top:10px;border:1px solid var(--border);border-radius:10px;padding:0 12px;background:var(--surface2)}
+.maq-details>summary{cursor:pointer;font-weight:700;padding:12px 0;list-style:none}
+.maq-details>summary::-webkit-details-marker{display:none}
+.maq-details[open]>summary{border-bottom:1px solid var(--border);margin-bottom:12px}
+.maq-details form{padding-bottom:12px}
+.maq-details .list-row:last-child{border-bottom:0}
 </style>
 </head>
 <body>
@@ -822,15 +838,22 @@ body.dark .plano-aviso{background:#1e293b;color:#fde68a}
   <div class="menu-title">GESTÃO</div>
   <button class="menu" data-view="checklists" onclick="navigate('checklists')">📝 Checklists</button>
   <button class="menu" data-view="locais" onclick="navigate('locais')">🏢 Locais / Setores</button>
+  <button class="menu" data-view="maquinario" onclick="navigate('maquinario')">🏭 Maquinário</button>
   <button class="menu" data-view="relatorios" onclick="navigate('relatorios')">📈 Relatórios</button>
   <button class="menu hidden" id="managerMenu" data-view="gerencial" onclick="navigate('gerencial')">👥 Vistorias da equipe</button>
   <div class="sidebar-bottom">
-    <div id="sessionInfo" class="session-info"></div>
     <button class="menu hidden" id="managerPlanos" data-view="planos" onclick="navigate('planos')">💼 Planos e limites</button>
     <button class="menu" data-view="equipe" onclick="navigate('equipe')">👥 Equipe e Permissões</button>
     <button class="menu" data-view="config" onclick="navigate('config')">⚙️ Configurações</button>
     <button class="menu" onclick="sairConta()">Sair da conta</button>
-    <div id="versaoRodape" class="session-info" style="margin-top:12px;font-size:11px"></div>
+    <div class="sidebar-footer">
+      <div id="sessionInfo" class="session-info"></div>
+      <div class="session-info sidebar-meta">
+        <div>Auditor Pró · Versão <span id="versaoRodape"></span></div>
+        <div id="conexaoRodape"></div>
+      </div>
+      <div class="sidebar-ross">Ross Tecnologia Digital</div>
+    </div>
   </div>
 </aside>
 <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="fecharMenu()"></div>
@@ -976,7 +999,20 @@ function saveDB(){
     return false;
   }
 }
-function ehGerente(){return !!(authState.ready && authState.profile && authState.profile.acesso==="gerente");}
+/* Papéis:
+   - gerente: acesso total (inclusive Equipe e Permissões e apagar registros).
+   - coordenador: faz tudo que o gerente faz, EXCETO apagar laudos e cadastrar/autorizar funcionários.
+   - funcionário: só as próprias vistorias.
+   ehGestor() = gerente OU coordenador (funções de gestão do dia a dia).
+   ehAdministrador() = somente gerente (equipe e exclusões). */
+function ehAdministrador(){return !!(authState.ready && authState.profile && authState.profile.acesso==="gerente");}
+function ehCoordenador(){return !!(authState.ready && authState.profile && authState.profile.acesso==="coordenador");}
+function ehGestor(){return ehAdministrador() || ehCoordenador();}
+function rotuloAcesso(){
+  if(ehAdministrador()) return "Gerente";
+  if(ehCoordenador()) return "Coordenador";
+  return "Funcionário";
+}
 /* =========================================================
    PLANOS: SOLO, EQUIPE E EMPRESA
    O plano é comercial e vem do cadastro da empresa. O gerente
@@ -1009,7 +1045,7 @@ function aplicarPlanoNaInterface(){
   document.querySelectorAll("[data-plano-agenda]").forEach(el=>el.classList.toggle("hidden",!plano.agenda));
   document.querySelectorAll("[data-plano-graficos]").forEach(el=>el.classList.toggle("hidden",!plano.graficos));
   const itemPlanos=document.getElementById("managerPlanos");
-  if(itemPlanos) itemPlanos.classList.toggle("hidden",!ehGerente());
+  if(itemPlanos) itemPlanos.classList.toggle("hidden",!ehGestor());
 }
 function linkContratacao(chave){
   const msg="Olá! Quero contratar o plano "+PLANOS[chave].nome+" do Auditor Pró.";
@@ -1048,19 +1084,19 @@ function planoCardHTML(chave){
 function renderPlanoBloqueado(recurso){
   setWide(false);
   setTitle("Recurso do plano");
-  const soGerente=!ehGerente();
+  const soGerente=!ehGestor();
   appContent.innerHTML=`<div class="content"><div class="card">
     <h2>${recurso==="agenda"?"Agenda":"Gráficos e Balanço"}</h2>
     <p class="muted">Este recurso está incluído nos planos <b>Equipe</b> e <b>Empresa</b>. Sua empresa está no plano <b>${esc(dadosPlano().nome)}</b>.</p>
     <div class="plano-aviso">${soGerente?"Peça ao gerente para avaliar um plano com este recurso.":"Você pode continuar registrando vistorias, emitindo laudos e acompanhando ações corretivas normalmente."}</div>
     <div class="actions">
-      ${ehGerente()?'<button class="btn" onclick="navigate(\'planos\')">Ver planos e limites</button>':''}
+      ${ehGestor()?'<button class="btn" onclick="navigate(\'planos\')">Ver planos e limites</button>':''}
       <button class="btn secondary" onclick="navigate(\'painel\')">Voltar ao painel</button>
     </div>
   </div></div>`;
 }
 function aplicarChecklistOnboarding(){
-  if(!ehGerente() || planoAtual()!=="empresa") return;
+  if(!ehGestor() || planoAtual()!=="empresa") return;
   if(db.checklists.some(c=>c.onboarding)){alert("O checklist de onboarding já está cadastrado.");return;}
   db.checklists.push({id:uid("checklist"),nome:"Onboarding da empresa",onboarding:true});
   if(!saveDB()) return;
@@ -1069,7 +1105,7 @@ function aplicarChecklistOnboarding(){
 }
 function renderPlanos(){
   if(!authState.ready) return;
-  if(!ehGerente()) return navigate("painel");
+  if(!ehGestor()) return navigate("painel");
   setWide(true); setTitle("Planos e limites");
   const atual=planoAtual(), p=PLANOS[atual], ativos=contasAtivas();
   const uso=Number.isFinite(p.usuarios) ? ativos+" de "+p.usuarios+" usuários ativos" : ativos+" usuários ativos";
@@ -1118,7 +1154,6 @@ function renderPlanos(){
   </div>`;
   aplicarPlanoNaInterface();
 }
-
 function gravarSyncMeta(){
   if(activeStorageKey) localStorage.setItem(activeStorageKey+"_sync",JSON.stringify(syncMeta));
 }
@@ -1253,6 +1288,8 @@ function bloquearConta(){
   document.getElementById("appContent").innerHTML="";
   document.getElementById("sessionInfo").textContent="";
   document.getElementById("managerMenu").classList.add("hidden");
+  maqEstado.lista=[];
+  maqEstado.carregado=false;
   redefinirFormularioEmpresa();
   mostrarAcesso();
 }
@@ -1453,9 +1490,9 @@ async function carregarContaAutenticada(){
     authState.ready=true;
     document.getElementById("authScreen").classList.add("hidden");
     document.getElementById("appShell").classList.remove("hidden");
-    document.getElementById("managerMenu").classList.toggle("hidden",!ehGerente());
+    document.getElementById("managerMenu").classList.toggle("hidden",!ehGestor());
     document.getElementById("sessionInfo").innerHTML=`<strong>${esc(perfil.nome || usuario.email)}</strong>${esc(usuario.email)}
-${ehGerente()?"Gerente · acesso à equipe":"Funcionário · vistorias próprias"}${authState.empresa?`<br>🏢 ${esc(authState.empresa.nome)}`:""}`;
+${rotuloAcesso()} · ${ehGestor()?"acesso à equipe":"vistorias próprias"}${authState.empresa?`<br>🏢 ${esc(authState.empresa.nome)}`:""}`;
     applySettings();
     navigate("painel");
     definirStatusSync(syncMeta.conflict?"Conflito: confira Configurações":syncMeta.pending?"Alterações pendentes":"Dados sincronizados",syncMeta.conflict?"error":syncMeta.pending?"pending":"");
@@ -1518,7 +1555,7 @@ async function sincronizarConta(){
   return syncPromise;
 }
 async function usarVersaoNuvem(){
-  if(!authState.ready || !ehGerente()) return;
+  if(!authState.ready || !ehGestor()) return;
   if(!confirm("Substituir a cópia deste aparelho pela versão mais recente salva na nuvem?")) return;
   if(syncPromise) await syncPromise;
   if(!authState.ready) return;
@@ -1552,7 +1589,6 @@ async function sairConta(){
   authState.recovery=false;
   bloquearConta();
 }
-
 function uid(prefix="id"){
   return prefix+"_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
 }
@@ -1605,7 +1641,7 @@ function processarLogoEmpresa(input){
   const arquivo=input.files && input.files[0];
   input.value="";
   if(!arquivo) return;
-  if(!ehGerente()){ alert("Somente o gerente pode alterar o logo da empresa."); return; }
+  if(!ehGestor()){ alert("Somente o gerente pode alterar o logo da empresa."); return; }
   const epoch=authState.epoch;
   const leitor=new FileReader();
   leitor.onload=function(evento){
@@ -1664,7 +1700,7 @@ function temLogoEmpresa(){
   return !!fotoSegura(db.empresaLogo && db.empresaLogo.dados);
 }
 async function marcarLogoEmpresa(dados){
-  if(!ehGerente() || !authState.empresa || !authState.client || !fotoSegura(dados)){
+  if(!ehGestor() || !authState.empresa || !authState.client || !fotoSegura(dados)){
     throw new Error("Empresa ou logo inválido.");
   }
   const epoch=authState.epoch;
@@ -1681,7 +1717,7 @@ async function marcarLogoEmpresa(dados){
   return true;
 }
 async function removerLogoEmpresa(){
-  if(!ehGerente()) return;
+  if(!ehGestor()) return;
   if(!confirm("Remover o logo da empresa? O laudo volta a sair sem o logo.")) return;
   if(!authState.empresa || !authState.client){
     alert("Não foi possível identificar a empresa. Entre na conta novamente.");
@@ -1701,7 +1737,7 @@ async function removerLogoEmpresa(){
   }
 }
 function escolherLogoEmpresa(){
-  if(!ehGerente()) return;
+  if(!ehGestor()) return;
   document.getElementById("logoInput").click();
 }function applySettings(){
   document.documentElement.style.setProperty(
@@ -1736,8 +1772,8 @@ function setWide(wide){
    ========================================================= */
 function navigate(view){
   if(!authState.ready){mostrarAcesso();return;}
-  if(view==="gerencial" && !ehGerente()) return;
-  if(view==="planos" && !ehGerente()) return;
+  if(view==="gerencial" && !ehGestor()) return;
+  if(view==="planos" && !ehGestor()) return;
   if(view==="agenda" && !recursoDoPlano("agenda")) return renderPlanoBloqueado("agenda");
   if(view==="graficos" && !recursoDoPlano("graficos")) return renderPlanoBloqueado("graficos");
   iniciarNotificacoes();
@@ -1758,6 +1794,7 @@ function navigate(view){
   if(view==="config") renderConfig();
   if(view==="gerencial") renderGerencial();
   if(view==="planos") renderPlanos();
+  if(view==="maquinario") renderMaquinario();
   aplicarPlanoNaInterface();
 }
 /* =========================================================
@@ -1774,7 +1811,7 @@ function renderPainel(){
   appContent.innerHTML = `
     <div class="content">
       ${temLogoEmpresa() && authState.empresa ? `<div class="company-strip"><img src="${db.empresaLogo.dados}" alt="Logo de ${esc(authState.empresa.nome)}"><div><b>${esc(authState.empresa.nome)}</b><span class="muted">Logo aplicado aos laudos da empresa</span></div></div>` : ""}
-      <p class="cloud-note">Este painel mostra somente os seus registros.${ehGerente()?" Para acompanhar os funcionários, abra Vistorias da equipe.":" Outras contas de funcionários não têm acesso às suas vistorias."}</p>
+      <p class="cloud-note">Este painel mostra somente os seus registros.${ehGestor()?" Para acompanhar os funcionários, abra Vistorias da equipe.":" Outras contas de funcionários não têm acesso às suas vistorias."}</p>
       <div class="grid">
         <div class="card">
           <div class="muted">Auditorias realizadas</div>
@@ -1910,6 +1947,7 @@ function irParaDados(){
     return;
   }
   setTitle("Nova Vistoria — Dados");
+  carregarMaquinas().then(atualizarSelectMaquinas);
   appContent.innerHTML = `
     <div class="header">
       <h1>Nova Auditoria</h1>
@@ -1945,6 +1983,16 @@ function irParaDados(){
         <input id="campoMatricula" value="${esc(authState.profile.matricula)}" readonly>
         <p class="muted">Vinculada à sua conta. Nome e cargo são obtidos do cadastro autorizado pelo gerente.</p>
       </div>
+      <div class="form-group">
+        <label for="campoMaquina">Vincular a um maquinário (opcional)</label>
+        <select id="campoMaquina" onchange="ajustarCampoHorasMaquina()">${opcoesMaquinasHTML()}</select>
+        <p class="muted" id="maqAviso" style="margin-top:6px"></p>
+      </div>
+      <div class="form-group hidden" id="grupoHorasMaquina">
+        <label for="campoHorasMaquina">Horas de uso do maquinário nesta vistoria</label>
+        <input id="campoHorasMaquina" type="number" min="0" step="0.1" placeholder="Ex: 2.5">
+        <p class="muted" style="margin-top:6px">Este maquinário controla o uso por horas. Informe quantas horas ele foi usado nesta vistoria.</p>
+      </div>
       <button class="btn full" onclick="iniciarAuditoria()">
         Iniciar Registro →
       </button>
@@ -1977,6 +2025,13 @@ function iniciarAuditoria(){
     alert("Preencha tipo, local e matrícula.");
     return;
   }
+  const maquinaSel = maqEstado.lista.find(m=>m.id===document.getElementById("campoMaquina").value);
+  let horasMaquina = 0;
+  if(maquinaSel && maquinaSel.tipo_limite==="horas"){
+    horasMaquina = Number(String(document.getElementById("campoHorasMaquina").value||"").replace(",","."));
+    if(!(horasMaquina>0)){ alert("Informe as horas de uso do maquinário nesta vistoria."); return; }
+  }
+  if(maquinaSel && maqSituacao(maquinaSel).nivel==="danger" && !confirm("Este maquinário atingiu o limite de uso e precisa de manutenção. Vincular a vistoria mesmo assim?")) return;
   const checklist = db.checklists.find(c=>c.id===checklistId);
   const funcionario = db.equipe.find(f=>f.matricula===matricula);
   if(funcionario && (!funcionario.ativo || !funcionario.podeLaudo)){
@@ -2002,6 +2057,7 @@ function iniciarAuditoria(){
     auditoriaAnteriorId:auditoriaAnterior ? auditoriaAnterior.id : "",
     checklistId,
     checklistNome:checklist ? checklist.nome : "Vistoria",
+    maquinario:maquinaSel ? {id:maquinaSel.id,nome:maquinaSel.nome,setor:maquinaSel.setor||"",tipo:maquinaSel.tipo_limite,horas:horasMaquina,usoRegistrado:false} : null,
     humor:humorSelecionado,
     iniciadoEm:new Date().toISOString(),
     paginas:[{
@@ -2447,6 +2503,7 @@ function finalizarAuditoria(){
   db.auditorias.push(concluida);
   if(!saveDB()){db=antes;return;}
   dadosAuditoria = null;
+  sincronizarUsosMaquinas();
   abrirRelatorio(concluida.id);
 }
 function renderAuditorias(){
@@ -2465,7 +2522,6 @@ function renderAuditorias(){
                 <b>${esc(a.tipo)}</b>
                 <div class="muted">
                   📍 ${esc(a.local)} · ${esc(dataHora(a.finalizadoEm))}
-
                   👤 ${esc(a.nomeFuncionario)} (${esc(cargoExibicao(a.cargoFuncionario))}) · 📷 ${a.totalFotos} foto(s)
                 </div>
               </div>
@@ -2509,6 +2565,7 @@ function abrirRelatorio(id){
         <h2>${esc(auditoria.tipo)}</h2>
         <p><b>Local / Setor:</b> ${esc(auditoria.local)}</p>
         <p><b>Modelo:</b> ${esc(auditoria.checklistNome)}</p>
+        ${auditoria.maquinario ? `<p><b>Maquinário:</b> ${esc(auditoria.maquinario.nome)}${auditoria.maquinario.setor ? " · "+esc(auditoria.maquinario.setor) : ""}</p>` : ""}
         <p><b>Início:</b> ${esc(dataHora(auditoria.iniciadoEm))}</p>
         <p><b>Conclusão:</b> ${esc(dataHora(auditoria.finalizadoEm))}</p>
       </div>
@@ -2524,7 +2581,6 @@ function abrirRelatorio(id){
 <b>${esc(auditoria.matricula)}</b></div>
           <div>
             <span class="muted">Como Estou (Bem-estar)</span>
-
             <b>${humor ? humor.face+" "+humor.n+"/10 ("+humor.texto+")" : auditoria.humor+"/10"}</b>
           </div>
         </div>
@@ -2683,6 +2739,7 @@ function htmlLaudoParaPDF(auditoria){
       <div style="font-size:15px;font-weight:800;margin-bottom:6px">${esc(auditoria.tipo)}</div>
       <div><b>Local / Setor:</b> ${esc(auditoria.local)}</div>
       <div><b>Modelo:</b> ${esc(auditoria.checklistNome)}</div>
+      ${auditoria.maquinario ? `<div><b>Maquinário:</b> ${esc(auditoria.maquinario.nome)}${auditoria.maquinario.setor ? " · "+esc(auditoria.maquinario.setor) : ""}</div>` : ""}
       <div><b>Início:</b> ${esc(dataHora(auditoria.iniciadoEm))}</div>
       <div><b>Conclusão:</b> ${esc(dataHora(auditoria.finalizadoEm))}</div>`)}
     ${bloco("",`
@@ -3073,7 +3130,7 @@ async function carregarEquipe(){
 }
 function opcoesResponsavel(selecionadoId){
   // Funcionario so agenda para si mesmo; o gerente escolhe qualquer funcionario ativo.
-  const lista=ehGerente()&&equipeOpcoes.length?equipeOpcoes:equipeMinima();
+  const lista=ehGestor()&&equipeOpcoes.length?equipeOpcoes:equipeMinima();
   return lista.map(p=>`<option value="${esc(p.id)}"${p.id===selecionadoId?" selected":""}>${esc(p.nome)}${p.cargo?" · "+esc(cargoExibicao(p.cargo)):""}</option>`).join("");
 }
 function renderAgenda(){
@@ -3095,8 +3152,8 @@ function renderAgenda(){
         </div>
         <div class="form-group" style="margin-top:12px">
           <label for="agendaResponsavel">Responsável pela vistoria</label>
-          <select id="agendaResponsavel" size="${ehGerente()?4:1}">${opcoesResponsavel(authState.user.id)}</select>
-          <p class="muted" style="margin-top:6px">${ehGerente()?"A lista mostra os funcionários ativos da empresa. O responsável recebe uma notificação agora e outra na véspera da vistoria.":"Você só pode agendar vistorias para si mesmo. Somente o gerente pode marcar uma vistoria para outro funcionário."}</p>
+          <select id="agendaResponsavel" size="${ehGestor()?4:1}">${opcoesResponsavel(authState.user.id)}</select>
+          <p class="muted" style="margin-top:6px">${ehGestor()?"A lista mostra os funcionários ativos da empresa. O responsável recebe uma notificação agora e outra na véspera da vistoria.":"Você só pode agendar vistorias para si mesmo. Somente o gerente pode marcar uma vistoria para outro funcionário."}</p>
         </div>
         <button class="btn full" id="agendaSubmit" type="button" onclick="adicionarAgenda()">Agendar</button>
       </div>
@@ -3128,12 +3185,12 @@ function renderListaAgenda(nuvem,antigas){
   const passadas=nuvem.filter(a=>String(a.data).slice(0,10)<hoje);
   const linha=a=>{
     const minha=a.responsavelId===authState.user.id;
-    const possoExcluir=ehGerente()||a.criadoPor===authState.user.id;
+    const possoExcluir=ehGestor()||a.criadoPor===authState.user.id;
     return `<div class="agenda-item"><div style="min-width:0"><b>${esc(a.tipo)}</b>${minha?' <span class="badge ok">Você é o responsável</span>':""}<div class="muted">📍 ${esc(a.local)} · 📅 ${esc(rotuloData(a.data))}<br>👤 Responsável: <b>${esc(a.responsavel||"—")}</b>${a.criadoPorNome?" · marcada por "+esc(a.criadoPorNome):""}</div></div>${possoExcluir?`<button class="trash" title="Cancelar agendamento" onclick="excluirAgenda('${a.id}')">🗑️</button>`:""}</div>`;
   };
   let html=futuras.length?`<div class="muted" style="margin:8px 0 0;font-weight:700">Próximas (${futuras.length})</div>${futuras.map(linha).join("")}`:`<p class="muted">Nenhuma vistoria agendada. Preencha o formulário acima para marcar uma.</p>`;
   if(passadas.length) html+=`<details style="margin-top:12px"><summary class="muted" style="cursor:pointer;font-weight:700">Já realizadas ou passadas (${passadas.length})</summary>${passadas.map(linha).join("")}</details>`;
-  if(antigas.length) html+=`<details style="margin-top:12px"><summary class="muted" style="cursor:pointer;font-weight:700">Agendamentos antigos, só deste aparelho (${antigas.length})</summary>${antigas.map(a=>`<div class="agenda-item"><div><b>${esc(a.tipo)}</b><div class="muted">📍 ${esc(a.local)} · 📅 ${esc(dataBr(a.data))} · 👤 ${esc(a.responsavel||"")}</div></div>${ehGerente()?`<button class="trash" title="Excluir" onclick="excluirAgendaLocal('${a.id}')">🗑️</button>`:""}</div>`).join("")}</details>`;
+  if(antigas.length) html+=`<details style="margin-top:12px"><summary class="muted" style="cursor:pointer;font-weight:700">Agendamentos antigos, só deste aparelho (${antigas.length})</summary>${antigas.map(a=>`<div class="agenda-item"><div><b>${esc(a.tipo)}</b><div class="muted">📍 ${esc(a.local)} · 📅 ${esc(dataBr(a.data))} · 👤 ${esc(a.responsavel||"")}</div></div>${ehGestor()?`<button class="trash" title="Excluir" onclick="excluirAgendaLocal('${a.id}')">🗑️</button>`:""}</div>`).join("")}</details>`;
   alvo.innerHTML=html;
 }
 async function carregarAgenda(){
@@ -3171,7 +3228,7 @@ async function adicionarAgenda(){
   const responsavelId=document.getElementById("agendaResponsavel").value;
   if(!tipo || !local || !data){ alert("Preencha tipo, local e data."); return; }
   if(!responsavelId){ alert("Escolha o responsável pela vistoria."); return; }
-  if(!ehGerente() && responsavelId!==authState.user.id){ alert("Você só pode agendar vistorias para si mesmo. Somente o gerente pode marcar para outro funcionário."); return; }
+  if(!ehGestor() && responsavelId!==authState.user.id){ alert("Você só pode agendar vistorias para si mesmo. Somente o gerente pode marcar para outro funcionário."); return; }
   const responsavel=equipeOpcoes.find(p=>p.id===responsavelId);
   const nomeResponsavel=responsavel?responsavel.nome:(responsavelId===authState.user.id?(authState.profile.nome||"Eu"):"");
   botao.disabled=true; botao.textContent="Agendando...";
@@ -3208,7 +3265,7 @@ async function excluirAgenda(id){
   carregarAgenda();
 }
 function excluirAgendaLocal(id){
-  if(!ehGerente()) return;
+  if(!ehGestor()) return;
   db.agenda=db.agenda.filter(a=>a.id!==id);
   saveDB();
   renderListaAgenda(db.agenda.filter(a=>a.origem==="nuvem"),db.agenda.filter(a=>a.origem!=="nuvem"));
@@ -3376,7 +3433,7 @@ function cabecalhoCorrecaoTela(){
 function renderChecklists(){
   setWide(true);
   setTitle("📝 Checklists");
-  const gerente = ehGerente();
+  const gerente = ehGestor();
   appContent.innerHTML = `
     <div class="content">
       ${gerente ? `
@@ -3402,7 +3459,7 @@ function renderChecklists(){
   `;
 }
 function adicionarChecklist(){
-  if(!ehGerente()) return;
+  if(!ehGestor()) return;
   const nome = document.getElementById("novoChecklist").value.trim();
   if(!nome) return;
   db.checklists.push({id:uid("checklist"),nome});
@@ -3410,7 +3467,7 @@ function adicionarChecklist(){
   renderChecklists();
 }
 function excluirChecklist(id){
-  if(!ehGerente()) return;
+  if(!ehGestor()) return;
   db.checklists = db.checklists.filter(c=>c.id!==id);
   saveDB();
   renderChecklists();
@@ -3418,7 +3475,7 @@ function excluirChecklist(id){
 function renderLocais(){
   setWide(true);
   setTitle("🏢 Locais / Setores");
-  const gerente = ehGerente();
+  const gerente = ehGestor();
   appContent.innerHTML = `
     <div class="content">
       ${gerente ? `
@@ -3444,7 +3501,7 @@ function renderLocais(){
   `;
 }
 function adicionarLocal(){
-  if(!ehGerente()) return;
+  if(!ehGestor()) return;
   const local = document.getElementById("novoLocal").value.trim();
   if(!local) return;
   if(!db.locais.includes(local)) db.locais.push(local);
@@ -3452,7 +3509,7 @@ function adicionarLocal(){
   renderLocais();
 }
 function excluirLocal(index){
-  if(!ehGerente()) return;
+  if(!ehGestor()) return;
   db.locais.splice(index,1);
   saveDB();
   renderLocais();
@@ -3469,7 +3526,7 @@ function renderRelatorios(){
         </p>
         <div class="actions">
           <button class="btn" onclick="navigate('auditorias')">Ver Meus Laudos</button>
-          ${ehGerente()?`<button class="btn secondary" onclick="navigate('gerencial')">👥 Ver Laudos da Equipe</button>`:""}
+          ${ehGestor()?`<button class="btn secondary" onclick="navigate('gerencial')">👥 Ver Laudos da Equipe</button>`:""}
         </div>
       </div>
       <div class="card">
@@ -3482,7 +3539,9 @@ function renderRelatorios(){
     </div>
   `;
 }
-/* =========================================================
+/* 
+
+=============================================================
    EQUIPE E PERMISSÕES (SEM CAIXA DE TEXTO EXTRA DE CARGO)
    ========================================================= */
 function cargoExibicao(cargo){
@@ -3497,7 +3556,7 @@ async function renderEquipe(){
   if(!authState.ready) return;
   setWide(true);
   setTitle("Equipe e Permissões");
-  if(!ehGerente()){
+  if(!ehAdministrador()){
     const p=authState.profile;
     appContent.innerHTML=`<div class="content"><h2>Meu cadastro</h2><div class="signature">
       <div><span class="muted">Nome</span>
@@ -3537,7 +3596,7 @@ async function renderEquipe(){
         <div class="code-display">${esc(authState.empresa.codigo)}</div>
         <div class="actions"><button class="btn secondary" onclick="copiarCodigoEmpresa()">📋 Copiar código</button></div>
       </div>`:""}
-      <p class="muted" style="margin-top:8px">Os funcionários podem se cadastrar pelo botão Registre-se na tela de acesso, usando o código da empresa. A conta aparece aqui como pendente: confira nome e matrícula, marque Conta ativa e salve para liberar. O cargo é descritivo; o campo Tipo de acesso determina quem vê a equipe inteira.</p>
+      <p class="muted" style="margin-top:8px">Os funcionários podem se cadastrar pelo botão Registre-se na tela de acesso, usando o código da empresa. A conta aparece aqui como pendente: confira nome e matrícula, marque Conta ativa e salve para liberar. O cargo é descritivo; o campo Tipo de acesso define o que cada conta pode fazer. Somente o gerente altera a equipe e as permissões.</p>
       ${managerProfiles.some(p=>!p.ativo)?`<p class="badge warn" style="margin-top:8px">${managerProfiles.filter(p=>!p.ativo).length} conta(s) aguardando liberação</p>`:""}
       <div class="actions"><button class="btn secondary" onclick="renderEquipe()">Atualizar lista</button></div>
       ${managerProfiles.map(p=>{
@@ -3548,7 +3607,7 @@ async function renderEquipe(){
             <div class="form-group"><label>Nome completo</label><input name="nome" value="${esc(p.nome)}" maxlength="120" required></div>
             <div class="form-group"><label>Matrícula</label><input name="matricula" value="${esc(p.matricula)}" maxlength="40" required></div>
             <div class="form-group"><label>Cargo</label><select name="cargo">${cargos.map(c=>`<option ${p.cargo===c?"selected":""}>${esc(c)}</option>`).join("")}</select></div>
-            <div class="form-group"><label>Tipo de acesso</label><select name="acesso" ${propria?"disabled":""}><option value="funcionario" ${p.acesso==="funcionario"?"selected":""}>Funcionário: somente próprias vistorias</option><option value="gerente" ${p.acesso==="gerente"?"selected":""}>Gerente: todas as vistorias</option></select></div>
+            <div class="form-group"><label>Tipo de acesso</label><select name="acesso" ${propria?"disabled":""}><option value="funcionario" ${p.acesso==="funcionario"?"selected":""}>Funcionário: somente próprias vistorias</option><option value="coordenador" ${p.acesso==="coordenador"?"selected":""}>Coordenador: gestão completa, sem apagar laudos nem cadastrar/autorizar funcionários</option><option value="gerente" ${p.acesso==="gerente"?"selected":""}>Gerente: acesso total</option></select></div>
           </div>
           <div class="team-options"><label><input name="ativo" type="checkbox" ${p.ativo?"checked":""} ${propria || (!p.ativo && semVaga) ?"disabled":""}>Conta ativa</label><label><input name="pode_laudo" type="checkbox" ${p.pode_laudo?"checked":""}>Pode emitir laudos</label></div>
           ${!p.ativo && semVaga ? `<p class="muted" style="margin-top:8px">Limite do plano ${esc(dadosPlano().nome)} atingido. <a href="#" onclick="navigate('planos');return false">Ver planos</a> para liberar mais contas.</p>` : ""}
@@ -3562,7 +3621,7 @@ async function renderEquipe(){
 }
 async function salvarPerfilEquipe(event,id){
   event.preventDefault();
-  if(!ehGerente()) return;
+  if(!ehAdministrador()) return;
   const epoch=authState.epoch;
   const form=event.target;
   const botao=form.querySelector('button[type="submit"]');
@@ -3594,7 +3653,7 @@ async function salvarPerfilEquipe(event,id){
   finally{botao.disabled=false;}
 }
 async function renderGerencial(pagina=managerPage){
-  if(!ehGerente()) return;
+  if(!ehGestor()) return;
   const epoch=authState.epoch;
   const paginaSolicitada=Math.max(0,Number(pagina)||0);
   setWide(true);
@@ -3626,7 +3685,7 @@ async function renderGerencial(pagina=managerPage){
   }
 }
 function abrirLaudoGerencial(ownerId,id){
-  if(!ehGerente()) return;
+  if(!ehGestor()) return;
   const conta=managerRows.find(r=>r.owner_id===ownerId);
   const auditoria=conta && conta.dados.auditorias.find(a=>a.id===id);
   if(!auditoria) return;
@@ -3634,7 +3693,7 @@ function abrirLaudoGerencial(ownerId,id){
   abrirRelatorio(id);
 }
 function obterAuditoriaRelatorio(id){
-  if(relatorioExterno && ehGerente() && relatorioExterno.auditoria.id===id) return relatorioExterno.auditoria;
+  if(relatorioExterno && ehGestor() && relatorioExterno.auditoria.id===id) return relatorioExterno.auditoria;
   return db.auditorias.find(a=>a.id===id);
 }
 function voltarDoRelatorio(){
@@ -3645,7 +3704,7 @@ function voltarDoRelatorio(){
    GRÁFICOS INTELIGENTES E BALANÇO GERAL DAS VISTORIAS
    ========================================================= */
 async function carregarDadosGraficos(forcar=false){
-  if(!authState.ready || !ehGerente()) return;
+  if(!authState.ready || !ehGestor()) return;
   if(graficosCache.carregando) return;
   if(graficosCache.carregado && !forcar) return;
   const epoch=authState.epoch;
@@ -3674,7 +3733,7 @@ async function carregarDadosGraficos(forcar=false){
 function coletarFontesGraficos(){
   const meuId=authState.user ? authState.user.id : "";
   const meuNome=(authState.profile && authState.profile.nome) || (authState.user && authState.user.email) || "Minha conta";
-  const escopoEquipe=ehGerente() && graficosFiltro.escopo==="equipe";
+  const escopoEquipe=ehGestor() && graficosFiltro.escopo==="equipe";
   const auditorias=[];
   const acoes=[];
   const colaboradoresMap=new Map();
@@ -3963,7 +4022,7 @@ function htmlBarrasComparativas(lista,vazioTexto){
 function resumoFiltrosGraficos(){
   const periodos={tudo:"Todo o período","7":"Últimos 7 dias","30":"Últimos 30 dias","90":"Últimos 90 dias",mes:"Este mês"};
   const partes=[
-    ehGerente() ? (graficosFiltro.escopo==="equipe"?"Toda a equipe":"Minhas vistorias") : "Minhas vistorias",
+    ehGestor() ? (graficosFiltro.escopo==="equipe"?"Toda a equipe":"Minhas vistorias") : "Minhas vistorias",
     periodos[graficosFiltro.periodo] || "Todo o período"
   ];
   if(graficosFiltro.local) partes.push("Local: "+graficosFiltro.local);
@@ -3979,7 +4038,7 @@ function atualizarFiltroGraficos(campo,valor){
   graficosFiltro[campo]=valor;
   if(campo==="escopo"){
     graficosFiltro.colaborador="";
-    if(valor==="equipe" && ehGerente() && !graficosCache.carregado) carregarDadosGraficos();
+    if(valor==="equipe" && ehGestor() && !graficosCache.carregado) carregarDadosGraficos();
   }
   renderGraficosConteudo();
 }
@@ -3989,7 +4048,7 @@ function abrirLaudoDeGrafico(ownerId,audId){
     relatorioExterno=null;
     return abrirRelatorio(audId);
   }
-  if(!ehGerente()) return;
+  if(!ehGestor()) return;
   const conta=graficosCache.contas.find(c=>c.owner_id===ownerId);
   const auditoria=conta && conta.dados.auditorias.find(a=>a.id===audId);
   if(!auditoria) return;
@@ -4001,14 +4060,14 @@ function renderGraficos(){
   if(!recursoDoPlano("graficos")) return renderPlanoBloqueado("graficos");
   setWide(true);
   setTitle("📊 Gráficos e Balanço Geral");
-  if(ehGerente() && graficosFiltro.escopo==="equipe" && !graficosCache.carregado){
+  if(ehGestor() && graficosFiltro.escopo==="equipe" && !graficosCache.carregado){
     carregarDadosGraficos();
   }
   renderGraficosConteudo();
 }
 function renderGraficosConteudo(){
   if(!authState.ready) return;
-  const gerente=ehGerente();
+  const gerente=ehGestor();
   const fontes=coletarFontesGraficos();
   const locaisDisponiveis=Array.from(new Set(fontes.auditorias.map(a=>String(a.local||"").trim()).filter(Boolean))).sort((a,b)=>a.localeCompare(b,"pt-BR"));
   const tiposDisponiveis=Array.from(new Set(fontes.auditorias.map(a=>String(a.tipo||"").trim()).filter(Boolean))).sort((a,b)=>a.localeCompare(b,"pt-BR"));
@@ -4071,7 +4130,9 @@ function renderGraficosConteudo(){
           </select></div>
           <div><label for="fTipo">Tipo de vistoria</label><select id="fTipo" onchange="atualizarFiltroGraficos('tipo',this.value)">
             <option value="">Todos os tipos</option>
-            ${tiposDisponiveis.map(t=>`<option value="${esc(t)}" ${graficosFiltro.tipo===t?"selected":""}>${esc(t)}</option>`).join("")}
+            ${tiposDisponiveis.map(t=>`<option 
+
+value="${esc(t)}" ${graficosFiltro.tipo===t?"selected":""}>${esc(t)}</option>`).join("")}
           </select></div>
           ${gerente && graficosFiltro.escopo==="equipe" && fontes.colaboradores.length>1 ? `<div><label for="fColab">Colaborador</label><select id="fColab" onchange="atualizarFiltroGraficos('colaborador',this.value)">
             <option value="">Todos os colaboradores</option>
@@ -4079,7 +4140,6 @@ function renderGraficosConteudo(){
           </select></div>`:""}
         </div>
       </div>
-
       <!-- INDICADORES PRINCIPAIS -->
       <div class="chart-kpi-grid">
         <div class="chart-kpi">
@@ -4113,7 +4173,6 @@ function renderGraficosConteudo(){
           <div class="sub">${analise.humorMedio!==null?"Escala de 1 a 10":"Sem registros"}</div>
         </div>
       </div>
-
       <!-- DIAGNÓSTICO INTELIGENTE -->
       <div class="card">
         <h3>🧠 Balanço Inteligente</h3>
@@ -4121,7 +4180,6 @@ function renderGraficosConteudo(){
           ${analise.insights.map(ins=>`<div class="insight-item ${ins.nivel}">${esc(ins.texto)}</div>`).join("")}
         </div>
       </div>
-
       <!-- GRÁFICO ROSCA + AÇÕES CORRETIVAS -->
       <div class="charts-two-col">
         <div class="card" style="margin-bottom:0">
@@ -4153,14 +4211,12 @@ function renderGraficosConteudo(){
           ` : `<p class="muted" style="margin-top:12px">Nenhuma ação corretiva registrada neste filtro.</p>`}
         </div>
       </div>
-
       <!-- EVOLUÇÃO NO TEMPO -->
       <div class="card">
         <h3>Evolução das Vistorias (${analise.agruparPorMes?"por mês":"por data"})</h3>
         <p class="muted">Barras verdes representam itens conformes; vermelhas, não conformidades (rótulo indica o total de vistorias no dia/mês).</p>
         <div class="timeline-wrap">${svgEvolucaoVistorias(analise.serie,false)}</div>
       </div>
-
       <!-- POR SETOR + POR TIPO -->
       <div class="charts-two-col">
         <div class="card" style="margin-bottom:0">
@@ -4172,7 +4228,6 @@ function renderGraficosConteudo(){
           ${htmlBarrasComparativas(analise.tipos,"Nenhum tipo de vistoria registrado neste filtro.")}
         </div>
       </div>
-
       ${analise.recorrentesNC.length ? `
         <div class="card">
           <h3>⚠️ Itens mais recorrentes em Não Conformidade</h3>
@@ -4183,13 +4238,11 @@ function renderGraficosConteudo(){
             </div>
           `).join("")}
         </div>` : ""}
-
       ${gerente && graficosFiltro.escopo==="equipe" && analise.colaboradores.length ? `
         <div class="card">
           <h3>👥 Resumo por Colaborador</h3>
           ${htmlBarrasComparativas(analise.colaboradores,"Nenhuma vistoria da equipe neste filtro.")}
         </div>` : ""}
-
       <!-- TABELA CONSOLIDADA DAS VISTORIAS -->
       <div class="card">
         <h3>📋 Vistorias incluídas neste balanço (${filtradas.length})</h3>
@@ -4300,7 +4353,7 @@ function htmlBalancoParaPDF(analise,auditorias,filtroTexto){
 }
 async function salvarBalancoPDF(){
   if(!authState.ready) return;
-  const gerente=ehGerente();
+  const gerente=ehGestor();
   const fontes=coletarFontesGraficos();
   const filtradas=fontes.auditorias.filter(a=>{
     if(!passaPeriodoGrafico(a.finalizadoEm || a.iniciadoEm,graficosFiltro.periodo)) return false;
@@ -4342,7 +4395,7 @@ function renderConfig(){
   if(!authState.ready) return;
   setWide(false);
   setTitle("⚙️ Configurações");
-  const gerente = ehGerente();
+  const gerente = ehGestor();
   appContent.innerHTML = `
     <div class="content">
       ${gerente?`<div class="card">
@@ -4353,7 +4406,7 @@ function renderConfig(){
       </div>`:""}
       <div class="card">
         <h3>Conta e sincronização</h3>
-        <p class="muted">${esc(authState.user.email)} · ${gerente?"Gerente":"Funcionário"}</p>
+        <p class="muted">${esc(authState.user.email)} · ${rotuloAcesso()}</p>
         ${authState.empresa?`<p class="muted">Empresa: <b>${esc(authState.empresa.nome)}</b>${gerente?` · código <b>${esc(authState.empresa.codigo)}</b>`:""}</p>`:""}
         <p class="muted">Versão do app: <b>v${esc(APP_VERSAO)}</b> (${esc(APP_DATA_VERSAO)}) · ${esc(descreverPlataforma())}</p>
         <p class="muted">${syncMeta.pending?"Há alterações locais aguardando envio.":"Nenhuma alteração local pendente."} Sua conta tem uma cópia separada neste aparelho. Para entrar, é necessária conexão com a internet.</p>
@@ -4402,19 +4455,19 @@ function renderConfig(){
             <button class="btn secondary" onclick="navigate('gerencial')">👥 Vistorias da equipe</button>
           </div>
         </div>
-        <div class="card no-print">
+        ${ehAdministrador() ? `<div class="card no-print">
           <h3>Limpeza dos meus dados</h3>
           <p class="muted">Apaga os registros desta conta e sincroniza a limpeza. Laudos em PDF já salvos na nuvem não são apagados.</p>
           <button class="btn red full" onclick="resetarDados()">
             Apagar meus registros
           </button>
-        </div>` : `
+        </div>` : ""}` : `
         <p class="cloud-note">Alterações no sistema — como limpeza de registros, logo da empresa, checklists, locais e permissões — só podem ser feitas na conta do gerente.</p>`}
     </div>
   `;
 }
 async function sincronizarAgora(){
-  if(syncMeta.conflict){alert(ehGerente()?"Use o botão Carregar versão da nuvem para sincronizar antes de enviar novamente.":"Há um conflito de sincronização. Avise o gerente antes de continuar.");return;}
+  if(syncMeta.conflict){alert(ehGestor()?"Use o botão Carregar versão da nuvem para sincronizar antes de enviar novamente.":"Há um conflito de sincronização. Avise o gerente antes de continuar.");return;}
   const ok=await sincronizarConta();
   if(authState.ready && currentView==="config") renderConfig();
   if(!ok && syncMeta.pending) alert("O envio continua pendente. Confira sua conexão com a internet. Seus dados continuam salvos neste aparelho.");
@@ -4431,7 +4484,7 @@ function alternarModoEscuro(ativo){
   saveDB();
 }
 function resetarDados(){
-  if(!authState.ready || !ehGerente()) return;
+  if(!authState.ready || !ehAdministrador()) return;
   if(confirm("Apagar todas as suas vistorias, ações e agendamentos, inclusive na nuvem? Esta ação não pode ser desfeita.")){
     const anterior=db;
     const logoAtual=db.empresaLogo;
@@ -4445,6 +4498,322 @@ function resetarDados(){
 /* =========================================================
    UTILITÁRIOS DE DOWNLOAD
    ========================================================= */
+/* =========================================================
+   MAQUINÁRIO — CONTROLE DE USO E MANUTENÇÃO (COMPARTILHADO NA EMPRESA)
+   O gerente cadastra cada máquina e escolhe como o uso é controlado:
+   por número de vezes, por horas de uso ou por tempo (dias desde a última manutenção).
+   ========================================================= */
+const MAQ_TABELA = "auditor_pro_maquinarios";
+const TIPOS_LIMITE_MAQ = {
+  vezes:{rotulo:"Por número de vezes utilizada",curto:"vezes"},
+  horas:{rotulo:"Por horas de uso acumuladas",curto:"horas de uso"},
+  dias:{rotulo:"Por tempo (dias desde a última manutenção)",curto:"dias"}
+};
+const maqEstado = {carregado:false,erro:false,lista:[]};
+function fmtNum(valor){ return Number(valor||0).toLocaleString("pt-BR",{maximumFractionDigits:1}); }
+function normalizarMaquina(m){
+  return {
+    ...m,
+    limite:Number(m.limite)||0,
+    uso_atual:Number(m.uso_atual)||0,
+    historico:Array.isArray(m.historico)?m.historico:[]
+  };
+}
+function maqMedida(m){
+  if(m.tipo_limite==="dias"){
+    const ref=new Date(m.ultima_manutencao || m.criado_em || Date.now());
+    return Math.max(0,Math.floor((Date.now()-ref.getTime())/86400000));
+  }
+  return m.uso_atual;
+}
+function maqSituacao(m){
+  const limite=m.limite;
+  const uso=maqMedida(m);
+  const atingiu=limite>0 && uso>=limite;
+  const pct=limite>0 ? Math.min(100,(uso/limite)*100) : 0;
+  if(atingiu) return {nivel:"danger",texto:"Manutenção necessária",uso,pct:100};
+  if(pct>=80) return {nivel:"warn",texto:"Próxima da manutenção",uso,pct};
+  return {nivel:"ok",texto:"Em dia",uso,pct};
+}
+function maqUsoTexto(m){
+  const s=maqSituacao(m);
+  const t=TIPOS_LIMITE_MAQ[m.tipo_limite]||TIPOS_LIMITE_MAQ.vezes;
+  return `${fmtNum(s.uso)} de ${fmtNum(m.limite)} ${t.curto}`;
+}
+async function carregarMaquinas(){
+  if(!authState.ready || !authState.client) return false;
+  const epoch=authState.epoch;
+  try{
+    const {data,error}=await authState.client.from(MAQ_TABELA).select("*").order("nome").limit(500);
+    if(error) throw error;
+    if(epoch!==authState.epoch) return false;
+    maqEstado.lista=(data||[]).map(normalizarMaquina);
+    maqEstado.carregado=true;
+    maqEstado.erro=false;
+    return true;
+  }catch(error){
+    if(epoch===authState.epoch) maqEstado.erro=true;
+    return false;
+  }
+}
+function opcoesMaquinasHTML(){
+  return `<option value="">Sem vínculo com maquinário</option>`+maqEstado.lista.map(m=>
+    `<option value="${esc(m.id)}">${esc(m.nome)}${m.setor?" · "+esc(m.setor):""}</option>`
+  ).join("");
+}
+function atualizarSelectMaquinas(){
+  const sel=document.getElementById("campoMaquina");
+  if(!sel) return;
+  const atual=sel.value;
+  sel.innerHTML=opcoesMaquinasHTML();
+  sel.value=atual;
+  ajustarCampoHorasMaquina();
+}
+function ajustarCampoHorasMaquina(){
+  const sel=document.getElementById("campoMaquina");
+  const grupo=document.getElementById("grupoHorasMaquina");
+  const aviso=document.getElementById("maqAviso");
+  if(!sel) return;
+  const m=maqEstado.lista.find(x=>x.id===sel.value);
+  if(grupo) grupo.classList.toggle("hidden",!(m && m.tipo_limite==="horas"));
+  if(!aviso) return;
+  if(!m){ aviso.textContent=""; aviso.style.color=""; return; }
+  const s=maqSituacao(m);
+  if(s.nivel==="danger"){
+    aviso.textContent="⚠️ Este maquinário atingiu o limite de uso e precisa de manutenção antes de ser usado.";
+    aviso.style.color="var(--danger)";
+  }else if(s.nivel==="warn"){
+    aviso.textContent="Este maquinário está próximo da manutenção ("+maqUsoTexto(m)+").";
+    aviso.style.color="var(--warning)";
+  }else{
+    aviso.textContent="Uso atual: "+maqUsoTexto(m)+".";
+    aviso.style.color="";
+  }
+}
+/* Contabiliza no servidor o uso das vistorias ligadas a maquinários. Cada vistoria conta uma única vez. */
+async function sincronizarUsosMaquinas(){
+  if(!authState.ready || !authState.client || !navigator.onLine) return;
+  const pendentes=db.auditorias.filter(a=>a.maquinario && a.maquinario.id && !a.maquinario.usoRegistrado);
+  if(!pendentes.length) return;
+  const epoch=authState.epoch;
+  let alterou=false;
+  for(const a of pendentes){
+    const {error}=await authState.client.rpc("auditor_pro_registrar_uso",{
+      p_auditoria:a.id,
+      p_maquina:a.maquinario.id,
+      p_horas:Number(a.maquinario.horas)||0
+    });
+    if(epoch!==authState.epoch) return;
+    // Máquina excluída pelo gerente: não há mais o que contabilizar.
+    if(!error || /encontrad/i.test(error.message||"")){
+      a.maquinario.usoRegistrado=true;
+      alterou=true;
+    }
+  }
+  if(alterou){
+    saveDBSilencioso();
+    if(currentView==="maquinario"){
+      await carregarMaquinas();
+      if(epoch===authState.epoch && currentView==="maquinario") desenharMaquinario();
+    }
+  }
+}
+function rotuloLimiteMaq(tipo){
+  return {vezes:"Limite (número de vezes)",horas:"Limite (horas de uso)",dias:"Limite (dias sem manutenção)"}[tipo] || "Limite";
+}
+function atualizarRotuloLimiteMaq(select){
+  const rotulo=select.form.querySelector("[data-rotulo-limite]");
+  if(rotulo) rotulo.textContent=rotuloLimiteMaq(select.value);
+}
+function formMaquinaHTML(m){
+  const v=m||{};
+  const tipo=TIPOS_LIMITE_MAQ[v.tipo_limite]?v.tipo_limite:"vezes";
+  const idAttr=m?`'${esc(m.id)}'`:"null";
+  return `<form onsubmit="salvarMaquinario(event,${idAttr})">
+    <div class="grid">
+      <div class="form-group"><label>Nome do maquinário</label><input name="nome" value="${esc(v.nome||"")}" maxlength="120" required placeholder="Ex: Empilhadeira 02"></div>
+      <div class="form-group"><label>Setor</label><input name="setor" list="maqListaSetores" value="${esc(v.setor||"")}" maxlength="120" placeholder="Ex: Expedição"></div>
+      <div class="form-group"><label>Responsável</label><input name="responsavel" list="maqListaEquipe" value="${esc(v.responsavel||"")}" maxlength="120" placeholder="Quem usa ou cuida da máquina"></div>
+      <div class="form-group"><label>Como controlar o uso</label><select name="tipo_limite" onchange="atualizarRotuloLimiteMaq(this)">
+        ${Object.entries(TIPOS_LIMITE_MAQ).map(([k,t])=>`<option value="${k}" ${tipo===k?"selected":""}>${esc(t.rotulo)}</option>`).join("")}
+      </select></div>
+      <div class="form-group"><label data-rotulo-limite>${esc(rotuloLimiteMaq(tipo))}</label><input name="limite" type="number" min="1" step="any" value="${v.limite?esc(v.limite):""}" required></div>
+    </div>
+    <div class="actions">
+      <button class="btn" type="submit">${m?"Salvar alterações":"Cadastrar maquinário"}</button>
+    </div>
+  </form>`;
+}
+function formManutencaoHTML(m){
+  const hoje=hojeLocal(0);
+  return `<form onsubmit="registrarManutencao(event,'${esc(m.id)}')">
+    <div class="grid">
+      <div class="form-group"><label>Tipo de manutenção</label><select name="tipo">
+        <option value="Preventiva">Preventiva (programada)</option>
+        <option value="Corretiva">Corretiva (após falha)</option>
+      </select></div>
+      <div class="form-group"><label>Data da manutenção</label><input name="data" type="date" value="${hoje}" max="${hoje}" required></div>
+    </div>
+    <div class="form-group"><label>Observação (opcional)</label><input name="observacao" maxlength="300" placeholder="Ex: troca de óleo e filtros"></div>
+    <button class="btn green" type="submit">Confirmar manutenção</button>
+    <p class="muted" style="margin-top:8px">Ao confirmar, o contador de uso volta a zero e a manutenção entra no histórico.</p>
+  </form>`;
+}
+function cardMaquinarioHTML(m){
+  const s=maqSituacao(m);
+  const t=TIPOS_LIMITE_MAQ[m.tipo_limite]||TIPOS_LIMITE_MAQ.vezes;
+  const gerente=ehGestor();
+  const historico=m.historico.slice().reverse();
+  const badge=s.nivel==="ok"?"ok":(s.nivel==="warn"?"warn":"danger");
+  return `<article class="card">
+    <div class="record-head">
+      <div>
+        <b style="font-size:16px">${esc(m.nome)}</b>
+        <div class="muted">🏢 ${esc(m.setor||"Sem setor")} · 👤 ${esc(m.responsavel||"Sem responsável")}</div>
+      </div>
+      <span class="badge ${badge}">${esc(s.texto)}</span>
+    </div>
+    <div class="muted">${esc(t.rotulo)} · limite: <b>${esc(fmtNum(m.limite))} ${esc(t.curto)}</b></div>
+    <div class="maq-bar"><div class="maq-bar-fill ${s.nivel}" style="width:${s.pct.toFixed(1)}%"></div></div>
+    <div class="muted">Uso atual: <b>${esc(maqUsoTexto(m))}</b> · Última manutenção: ${esc(m.ultima_manutencao?dataHora(m.ultima_manutencao):"nenhuma registrada")}</div>
+    ${gerente ? `
+      <details class="maq-details">
+        <summary>🛠️ Registrar manutenção</summary>
+        ${formManutencaoHTML(m)}
+      </details>
+      <details class="maq-details">
+        <summary>✏️ Editar configurações</summary>
+        ${formMaquinaHTML(m)}
+      </details>
+      <button class="btn red" style="margin-top:10px" type="button" onclick="excluirMaquinario('${esc(m.id)}')">Excluir maquinário</button>` : ""}
+    ${historico.length ? `<details class="maq-details">
+      <summary>📜 Histórico de manutenções (${historico.length})</summary>
+      ${historico.map(h=>`<div class="list-row"><span><b>${esc(h.tipo||"Manutenção")}</b> · ${esc(h.data?dataHora(h.data):"")}${h.observacao?"<br><span class='muted'>"+esc(h.observacao)+"</span>":""}</span>${m.tipo_limite!=="dias"&&h.usoAnterior!=null?`<span class="muted">uso anterior: ${esc(fmtNum(h.usoAnterior))}</span>`:""}</div>`).join("")}
+    </details>` : ""}
+  </article>`;
+}
+function desenharMaquinario(){
+  const gerente=ehGestor();
+  const lista=maqEstado.lista;
+  const niveis=lista.map(m=>maqSituacao(m).nivel);
+  const precisam=niveis.filter(n=>n==="danger").length;
+  const proximas=niveis.filter(n=>n==="warn").length;
+  appContent.innerHTML=`<div class="content">
+    <datalist id="maqListaSetores">${(db.locais||[]).map(l=>`<option value="${esc(l)}"></option>`).join("")}</datalist>
+    <datalist id="maqListaEquipe">${(equipeOpcoes||[]).map(p=>`<option value="${esc(p.nome)}"></option>`).join("")}</datalist>
+    <p class="cloud-note">${gerente
+      ? "Cadastre cada máquina e escolha como o uso será controlado. Quando o limite for atingido, faça a manutenção e registre aqui."
+      : "Maquinário compartilhado pela empresa. Ao vincular uma vistoria a uma máquina, o uso é contabilizado automaticamente."}</p>
+    ${maqEstado.erro ? `<p class="muted" style="color:var(--warning);margin-bottom:10px">Não foi possível atualizar a lista agora. Mostrando os dados já carregados.</p>` : ""}
+    <div class="grid" style="margin-bottom:14px">
+      <div class="card"><div class="muted">Maquinários</div><div class="kpi">${lista.length}</div></div>
+      <div class="card"><div class="muted">Manutenção necessária</div><div class="kpi" style="color:${precisam?"var(--danger)":"var(--text)"}">${precisam}</div></div>
+      <div class="card"><div class="muted">Próximas da manutenção</div><div class="kpi" style="color:${proximas?"var(--warning)":"var(--text)"}">${proximas}</div></div>
+    </div>
+    ${gerente ? `<div class="card"><h3>Novo maquinário</h3><p class="muted" style="margin-bottom:10px">Defina nome, setor, responsável e como o uso será controlado: por número de vezes, por horas de uso ou por tempo em dias.</p>${formMaquinaHTML(null)}</div>` : ""}
+    ${lista.length
+      ? lista.map(cardMaquinarioHTML).join("")
+      : `<div class="card"><p class="muted">Nenhum maquinário cadastrado.${gerente?" Use o formulário acima para cadastrar o primeiro.":""}</p></div>`}
+  </div>`;
+}
+async function renderMaquinario(){
+  if(!authState.ready) return;
+  setWide(true);
+  setTitle("🏭 Maquinário");
+  const epoch=authState.epoch;
+  if(!maqEstado.carregado) appContent.innerHTML=`<div class="content"><p class="muted">Carregando maquinário...</p></div>`;
+  const tarefas=[carregarMaquinas()];
+  if(ehGestor()) tarefas.push(carregarEquipe());
+  await Promise.all(tarefas);
+  if(epoch!==authState.epoch || currentView!=="maquinario") return;
+  desenharMaquinario();
+  sincronizarUsosMaquinas();
+}
+async function salvarMaquinario(event,id){
+  event.preventDefault();
+  if(!ehGestor() || !authState.client) return;
+  const form=event.target;
+  const dados=new FormData(form);
+  const payload={
+    nome:String(dados.get("nome")||"").trim(),
+    setor:String(dados.get("setor")||"").trim(),
+    responsavel:String(dados.get("responsavel")||"").trim(),
+    tipo_limite:String(dados.get("tipo_limite")||""),
+    limite:Number(String(dados.get("limite")||"").replace(",","."))
+  };
+  if(!payload.nome){ alert("Informe o nome do maquinário."); return; }
+  if(!TIPOS_LIMITE_MAQ[payload.tipo_limite]){ alert("Escolha como o uso será controlado."); return; }
+  if(!(payload.limite>0)){ alert("Informe um limite maior que zero."); return; }
+  if(payload.tipo_limite==="dias") payload.limite=Math.round(payload.limite);
+  const atual=id ? maqEstado.lista.find(x=>x.id===id) : null;
+  if(atual && atual.tipo_limite!==payload.tipo_limite) payload.uso_atual=0;
+  if(!id && !maqCompanyIdAtual()){ alert("Sua conta ainda não está vinculada a uma empresa."); return; }
+  const botao=form.querySelector('button[type="submit"]');
+  botao.disabled=true;
+  const epoch=authState.epoch;
+  try{
+    if(id){
+      const {error}=await authState.client.from(MAQ_TABELA).update({...payload,atualizado_em:new Date().toISOString()}).eq("id",id);
+      if(error) throw error;
+    }else{
+      const {error}=await authState.client.from(MAQ_TABELA).insert({
+        ...payload,
+        id:uid("maq"),
+        company_id:maqCompanyIdAtual(),
+        criado_por:authState.user.id,
+        uso_atual:0
+      });
+      if(error) throw error;
+    }
+    if(epoch!==authState.epoch) return;
+    await carregarMaquinas();
+    if(currentView==="maquinario") desenharMaquinario();
+  }catch(error){
+    alert("Não foi possível salvar o maquinário: "+erroLegivel(error));
+  }finally{
+    botao.disabled=false;
+  }
+}
+function maqCompanyIdAtual(){
+  return authState.profile && authState.profile.company_id ? authState.profile.company_id : null;
+}
+async function registrarManutencao(event,id){
+  event.preventDefault();
+  if(!ehGestor() || !authState.client) return;
+  const form=event.target;
+  const dados=new FormData(form);
+  const tipo=String(dados.get("tipo")||"Preventiva");
+  const dataIso=String(dados.get("data")||hojeLocal(0));
+  const observacao=String(dados.get("observacao")||"").trim();
+  const quando=new Date(dataIso+"T12:00:00");
+  if(isNaN(quando)){ alert("Data inválida."); return; }
+  const botao=form.querySelector('button[type="submit"]');
+  botao.disabled=true;
+  try{
+    const {error}=await authState.client.rpc("auditor_pro_registrar_manutencao",{
+      p_maquina:id,
+      p_tipo:tipo,
+      p_data:quando.toISOString(),
+      p_obs:observacao
+    });
+    if(error) throw error;
+    await carregarMaquinas();
+    if(currentView==="maquinario") desenharMaquinario();
+  }catch(error){
+    alert("Não foi possível registrar a manutenção: "+erroLegivel(error));
+  }finally{
+    botao.disabled=false;
+  }
+}
+async function excluirMaquinario(id){
+  if(!ehGestor() || !authState.client) return;
+  const m=maqEstado.lista.find(x=>x.id===id);
+  if(!confirm(`Excluir o maquinário "${m?m.nome:""}"? O histórico de manutenções será apagado. As vistorias já feitas continuam no laudo.`)) return;
+  const {error}=await authState.client.from(MAQ_TABELA).delete().eq("id",id);
+  if(error){ alert("Não foi possível excluir: "+erroLegivel(error)); return; }
+  await carregarMaquinas();
+  if(currentView==="maquinario") desenharMaquinario();
+}
 function baixarArquivo(nome, conteudo, tipo){
   const blob = conteudo instanceof Blob ? conteudo : new Blob([conteudo],{type:tipo||"text/plain"});
   const url = URL.createObjectURL(blob);
@@ -4630,11 +4999,18 @@ function mostrarVersao(){
   const texto=`Auditor Pró v${APP_VERSAO} (${APP_DATA_VERSAO}) · ${descreverPlataforma()}`;
   const rodape=document.getElementById("versaoRodape");
   const login=document.getElementById("versaoLogin");
-  if(rodape) rodape.textContent=texto;
+  if(rodape) rodape.textContent=`${APP_VERSAO} (${APP_DATA_VERSAO})`;
   if(login) login.textContent=texto;
+  atualizarConexaoRodape();
 }
-window.addEventListener("online",()=>{if(authState.ready && syncMeta.pending) agendarSincronizacao();});
-window.addEventListener("offline",()=>{if(authState.ready) definirStatusSync("Sem conexão. Alterações ficam no aparelho.","pending");});
+function atualizarConexaoRodape(){
+  const el=document.getElementById("conexaoRodape");
+  if(!el) return;
+  const online=navigator.onLine;
+  el.innerHTML=`Conectado em: <b>${esc(descreverPlataforma())}</b><br><span style="color:${online?"#86efac":"#fca5a5"}">${online?"● Online":"● Sem conexão"}</span>`;
+}
+window.addEventListener("online",()=>{atualizarConexaoRodape(); if(authState.ready && syncMeta.pending) agendarSincronizacao();});
+window.addEventListener("offline",()=>{atualizarConexaoRodape(); if(authState.ready) definirStatusSync("Sem conexão. Alterações ficam no aparelho.","pending");});
 applySettings();
 mostrarVersao();
 inicializarSupabase();
@@ -4642,4 +5018,3 @@ iniciarPWA();
 </script>
 </body>
 </html>
-
