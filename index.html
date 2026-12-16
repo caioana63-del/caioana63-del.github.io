@@ -684,6 +684,17 @@ body.dark .pill-num.na{background:#334155;color:#cbd5e1}
   .correction-entry{break-inside:avoid!important;page-break-inside:avoid!important}
   body{background:#fff!important;color:#000!important;font-size:10pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+/* ASSINATURA DA VISTORIA */
+.signature-section{margin-top:20px;border:1px dashed var(--border);border-radius:12px;padding:16px;background:var(--surface2)}
+.signature-section h3{margin:0 0 4px}
+.signature-who{display:flex;gap:18px;flex-wrap:wrap;margin:8px 0 10px;font-size:14px}
+.signature-who label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.signature-who input[type="radio"]{width:auto}
+#assinaturaClienteNome{margin-top:8px;max-width:340px}
+#assinaturaCanvas{width:100%;height:200px;background:#fff;border:1px solid var(--border);border-radius:8px;touch-action:none;cursor:crosshair;display:block}
+.report-assinatura{text-align:center}
+.report-assinatura img{display:block;max-width:320px;max-height:150px;object-fit:contain;margin:0 auto}
+
 /* PLANOS E LIMITES */
 .plano-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px;margin-top:14px}
 .plano-card{border:1px solid var(--border);border-radius:12px;padding:16px;background:var(--surface);display:flex;flex-direction:column;gap:8px;position:relative}
@@ -1864,8 +1875,10 @@ const humores = [
   {n:9,face:"😁",texto:"Animado",cor:"#22c55e"},
   {n:10,face:"🤩",texto:"Excelente",cor:"#15803d"}
 ];
+let assinaturaVistoria = { quem:"vistoriador", clienteNome:"", dataUrl:"" };
 function novaVistoria(){
   if(!authState.ready) return mostrarAcesso();
+  assinaturaVistoria = { quem:"vistoriador", clienteNome:"", dataUrl:"" };
   if(!authState.profile.pode_laudo){alert("Seu acesso não está autorizado a emitir laudos. Fale com o gerente.");return;}
   if(!String(authState.profile.matricula||"").trim()){alert("Peça ao gerente para preencher sua matrícula em Equipe e Permissões antes da primeira vistoria.");return;}
   humorSelecionado = 0;
@@ -2137,17 +2150,104 @@ function renderExecucao(){
       <button class="btn green full" onclick="adicionarBloco()">
         ➕ Adicionar Registro
       </button>
-      <!-- BOTÃO FINALIZAR LÁ EM BAIXO -->
-      <div class="card no-print" style="margin-top:20px">
-        <button class="btn full" onclick="finalizarAuditoria()">
-          ✅ Finalizar Vistoria
-        </button>
-        <button class="btn secondary full" onclick="cancelarVistoria()">
-          Cancelar
-        </button>
+      <button class="btn full" onclick="finalizarAuditoria()">
+        ✅ Finalizar Vistoria
+      </button>
+      <!-- ASSINATURA -->
+      <div class="signature-section no-print" id="assinaturaSection">
+        <h3>✍️ Assinatura</h3>
+        <p class="muted" style="margin:0 0 10px">Assine com o lápis para validar e autenticar esta vistoria.</p>
+        <div class="signature-who">
+          <label><input type="radio" name="quemAssina" value="vistoriador" ${assinaturaVistoria.quem !== "cliente" ? "checked" : ""} onchange="alternarQuemAssina()"> Vistoriador (eu)</label>
+          <label><input type="radio" name="quemAssina" value="cliente" ${assinaturaVistoria.quem === "cliente" ? "checked" : ""} onchange="alternarQuemAssina()"> Cliente</label>
+        </div>
+        <input id="assinaturaClienteNome" class="${assinaturaVistoria.quem === "cliente" ? "" : "hidden"}" type="text" maxlength="120" placeholder="Nome do cliente que vai assinar" value="${esc(assinaturaVistoria.clienteNome)}" oninput="atualizarClienteAssinante(this.value)">
+        <canvas id="assinaturaCanvas" width="720" height="200"></canvas>
+        <div class="actions">
+          <button class="btn secondary" onclick="limparAssinatura()">Limpar assinatura</button>
+        </div>
       </div>
+      <button class="btn secondary full" onclick="cancelarVistoria()">
+        Cancelar
+      </button>
     </div>
   `;
+  setupCanvasAssinatura();
+}
+function setupCanvasAssinatura(){
+  const canvas = document.getElementById("assinaturaCanvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  ctx.strokeStyle = "#1e3a8a";
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  let drawing = false;
+  let moved = false;
+  function pos(e){
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: (e.clientX - rect.left) * canvas.width / Math.max(1, rect.width),
+      y: (e.clientY - rect.top) * canvas.height / Math.max(1, rect.height),
+    };
+  }
+  canvas.addEventListener("pointerdown", (e) => {
+    drawing = true;
+    moved = false;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    const p = pos(e);
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+    e.preventDefault();
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!drawing) return;
+    moved = true;
+    const p = pos(e);
+    ctx.lineTo(p.x, p.y); ctx.stroke();
+    e.preventDefault();
+  });
+  function stop(){
+    if (!drawing) return;
+    drawing = false;
+    if (!moved) return;
+    assinaturaVistoria.dataUrl = canvas.toDataURL("image/png");
+  }
+  canvas.addEventListener("pointerup", stop);
+  canvas.addEventListener("pointercancel", stop);
+  canvas.addEventListener("pointerleave", stop);
+  // Restaura a assinatura anterior (em caso de re-render)
+  if (assinaturaVistoria.dataUrl) {
+    const img = new Image();
+    img.onload = () => { ctx.drawImage(img, 0, 0, canvas.width, canvas.height); };
+    img.src = assinaturaVistoria.dataUrl;
+  }
+}
+function alternarQuemAssina(){
+  const quem = (document.querySelector('input[name="quemAssina"]:checked') || {}).value || "vistoriador";
+  assinaturaVistoria.quem = quem;
+  const cliente = document.getElementById("assinaturaClienteNome");
+  if (cliente) cliente.classList.toggle("hidden", quem !== "cliente");
+}
+function atualizarClienteAssinante(valor){
+  assinaturaVistoria.clienteNome = valor;
+}
+function limparAssinatura(){
+  const canvas = document.getElementById("assinaturaCanvas");
+  if (canvas) {
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  assinaturaVistoria.dataUrl = "";
+}
+function montarAssinatura(nomeFallback){
+  const quem = assinaturaVistoria.quem === "cliente" ? "cliente" : "vistoriador";
+  const nome = quem === "cliente"
+    ? String(assinaturaVistoria.clienteNome || "").trim()
+    : nomeFallback;
+  return { quem, nome, dataUrl: assinaturaVistoria.dataUrl || "", assinadoEm: new Date().toISOString() };
 }
 function carregarPadraoPagina(){
   if(!dadosAuditoria) return;
@@ -2355,6 +2455,7 @@ function removerBloco(id){
 function cancelarVistoria(){
   if(confirm("Cancelar e descartar esta vistoria?")){
     dadosAuditoria = null;
+    assinaturaVistoria = { quem:"vistoriador", clienteNome:"", dataUrl:"" };
     navigate("painel");
   }
 }
@@ -2466,6 +2567,18 @@ function finalizarAuditoria(){
     alert("Adicione pelo menos uma foto ou descrição antes de finalizar.");
     return;
   }
+  // Assinatura obrigatória para autenticar a vistoria
+  if(!assinaturaVistoria.dataUrl){
+    alert("Assine a vistoria na área de Assinatura, antes de finalizar.");
+    const secao = document.getElementById("assinaturaSection");
+    if (secao) secao.scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
+  const quemSel = assinaturaVistoria.quem === "cliente" ? "cliente" : "vistoriador";
+  if (quemSel === "cliente" && !String(assinaturaVistoria.clienteNome || "").trim()){
+    alert("Informe o nome do cliente no campo Assinatura → Cliente.");
+    return;
+  }
   const funcionario = db.equipe.find(
     f=>f.matricula===dadosAuditoria.matricula
   ) || {
@@ -2474,6 +2587,7 @@ function finalizarAuditoria(){
   };
   const concluida = JSON.parse(JSON.stringify(dadosAuditoria));
   concluida.finalizadoEm = new Date().toISOString();
+  concluida.assinatura = montarAssinatura(funcionario.nome);
   concluida.nomeFuncionario = funcionario.nome;
   concluida.cargoFuncionario = cargoExibicao(funcionario.cargo);
   concluida.totalFotos = 0;
@@ -2498,6 +2612,7 @@ function finalizarAuditoria(){
   db.auditorias.push(concluida);
   if(!saveDB()){db=antes;return;}
   dadosAuditoria = null;
+  assinaturaVistoria = { quem: "vistoriador", clienteNome: "", dataUrl: "" };
   sincronizarUsosMaquinas();
   abrirRelatorio(concluida.id);
 }
@@ -2606,6 +2721,14 @@ function abrirRelatorio(id){
           `).join("")}
         </div>
       `).join("")}
+      ${auditoria.assinatura ? `
+        <div class="card report-assinatura">
+          <h3>✍️ Assinatura</h3>
+          <img src="${auditoria.assinatura.dataUrl}" alt="Assinatura">
+          <p style="margin-top:6px;font-weight:600">${esc(auditoria.assinatura.nome)}</p>
+          <p class="muted" style="margin-top:4px">${auditoria.assinatura.quem === "cliente" ? "Cliente" : "Vistoriador"} · 📅 ${esc(dataHora(auditoria.assinatura.assinadoEm))}</p>
+        </div>
+      ` : ""}
       <div class="report-actions no-print">
         <button class="btn green" onclick="salvarPDFLaudo('${auditoria.id}')">💾 Salvar PDF</button>
         ${usaImpressaoNativa()?`<button class="btn secondary" onclick="salvarPDFLaudo('${auditoria.id}',true)">📄 Gerar PDF direto</button>`:""}
@@ -2745,7 +2868,14 @@ function htmlLaudoParaPDF(auditoria){
         ${campo("Matrícula",auditoria.matricula)}
         ${campo("Como Estou (Bem-estar)",humor ? humor.n+"/10 ("+humor.texto+")" : auditoria.humor+"/10")}
       </div>`)}
-    ${paginas}`;
+    ${paginas}
+    ${auditoria.assinatura ? `
+    <div style="border:1px solid #cbd5e1;padding:10px;margin-bottom:10px;page-break-inside:avoid;break-inside:avoid;text-align:center">
+      <div style="font-weight:800;font-size:13px;margin-bottom:8px">Assinatura</div>
+      <img src="${auditoria.assinatura.dataUrl}" alt="Assinatura" style="display:block;width:110mm;max-width:100%;height:32mm;object-fit:contain;margin:0 auto;border:1px dashed #cbd5e1;background:#fff;border-radius:4px">
+      <div style="margin-top:8px;font-size:12px"><b>${esc(auditoria.assinatura.nome)}</b></div>
+      <div style="font-size:10px;color:#64748b;margin-top:2px">${auditoria.assinatura.quem === "cliente" ? "Cliente" : "Vistoriador"} · ${esc(dataHora(auditoria.assinatura.assinadoEm))}</div>
+    </div>` : ""}`;
 }
 function cabecalhoCorrecaoPDF(){
   const nomeEmpresa=authState.empresa && authState.empresa.nome ? authState.empresa.nome : "";
@@ -4423,6 +4553,13 @@ function renderConfig(){
             </div>
           </div>
         </div>` : ""}
+      <div class="card no-print">
+        <h3>Apresentação da nova parte</h3>
+        <p class="muted">Maquinário, Coordenador e Acesso por Matrícula — slides em PowerPoint.</p>
+        <div class="actions">
+          <a class="btn green" href="./Auditor-Pro-Nova-Parte.pptx" download="Auditor-Pro-Nova-Parte.pptx">⬇ Baixar slides (.pptx)</a>
+        </div>
+      </div>
       <div class="card">
         <h3>Trocar minha senha</h3>
         <p class="muted" style="margin-bottom:10px">Troca diretamente na conta — sem e-mail.</p>
