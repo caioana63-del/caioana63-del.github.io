@@ -480,15 +480,23 @@ input:focus,textarea:focus,select:focus{
 /* RELATÓRIO */
 .report-photo-row{
   display:grid;
-  grid-template-columns:150px 1fr;
   gap:12px;
   margin-top:12px;
 }
+.report-photo-row{
+  grid-template-columns:minmax(150px,185px) 1fr;
+}
 .report-photo-row img{
-  width:150px;
-  height:130px;
-  object-fit:cover;
+  width:185px;
+  height:155px;
+  object-fit:contain;
   border-radius:8px;
+  background:var(--surface2);
+  border:1px solid var(--border);
+}
+@media(max-width:800px){
+  .report-photo-row{grid-template-columns:145px 1fr;gap:10px}
+  .report-photo-row img{width:145px;height:125px}
 }
 .report-print-title{display:none}
 .report-record{border-top:1px solid var(--border);padding-top:12px;margin-top:12px}
@@ -676,8 +684,8 @@ body.dark .pill-num.na{background:#334155;color:#cbd5e1}
   .report-record{break-inside:avoid!important;page-break-inside:avoid!important;padding:4mm 0 1mm;margin:0}
   .report-record-heading{break-after:avoid-page;page-break-after:avoid}
   .report-photo-row{display:flex!important;align-items:flex-start;gap:5mm;break-inside:avoid!important;page-break-inside:avoid!important;margin-top:3mm}
-  .report-image{width:40mm;flex:0 0 40mm;break-inside:avoid!important;page-break-inside:avoid!important}
-  .report-photo-row img{display:block;width:40mm;height:34mm;max-width:100%;object-fit:contain;border-radius:0;break-inside:avoid!important;page-break-inside:avoid!important}
+  .report-image{width:46mm;flex:0 0 46mm;break-inside:avoid!important;page-break-inside:avoid!important}
+  .report-photo-row img{display:block;width:46mm;height:38mm;max-width:100%;object-fit:contain;border-radius:0;break-inside:avoid!important;page-break-inside:avoid!important}
   .report-photo-row>div:last-child{flex:1;min-width:0}
   .report-meta,.signature{break-inside:avoid!important;page-break-inside:avoid!important}
   .report-document .badge,.report-document .report-status{border:1px solid #94a3b8;background:#f1f5f9!important;color:#111!important}
@@ -2531,7 +2539,8 @@ function processarFoto(file){
       ctx.drawImage(image,0,0,largura,altura);
       const agora = new Date();
       const textoData = dataHora(agora);
-      const carimbo = textoData + " • Auditor Pró";
+      const diaHora = agora.toLocaleDateString("pt-BR") + " " + agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+      const carimbo = "Auditor Pró · " + diaHora;
       const faixa = Math.max(48,Math.round(altura*.09));
       let fonte = Math.max(18,Math.round(largura*.036));
       ctx.fillStyle="rgba(0,0,0,.75)";
@@ -2839,7 +2848,7 @@ function htmlLaudoParaPDF(auditoria){
       ${(pagina.blocos||[]).map((b,bIdx)=>`
         <div class="pdf-registro" style="display:flex;gap:14px;align-items:flex-start;border-bottom:1px solid #e2e8f0;padding:10px 0;page-break-inside:avoid;break-inside:avoid">
           <div style="width:240px;flex:0 0 240px">
-            ${b.foto ? `<img src="${b.foto}" alt="" style="display:block;width:240px;height:200px;object-fit:contain;background:#f1f5f9;border:1px solid #e2e8f0">` : `<div style="width:240px;height:80px;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:12px;background:#f8fafc;border:1px solid #e2e8f0">Sem foto</div>`}
+            ${b.foto ? `<img src="${b.foto}" alt="" style="display:block;width:275px;height:205px;object-fit:contain;background:#f1f5f9;border:1px solid #e2e8f0">` : `<div style="width:240px;height:80px;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:12px;background:#f8fafc;border:1px solid #e2e8f0">Sem foto</div>`}
             ${b.timestamp ? `<div style="font-size:12px;font-weight:700;color:#0f172a;margin-top:5px;text-align:center">📅 ${esc(b.timestamp)}</div>` : ""}
           </div>
           <div style="flex:1;min-width:0;font-size:13px">
