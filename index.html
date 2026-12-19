@@ -988,7 +988,7 @@ let pdfShareId = null;
 let pdfShareFile = null;
 let correcoesAbertas = [];
 const appContent = document.getElementById("appContent");
-function saveDB(){
+function saveDB(silencioso = false){
   if(!authState.ready || !authState.user || !activeStorageKey) return false;
   try{
     db.contaId = authState.user.id;
@@ -999,7 +999,7 @@ function saveDB(){
     agendarSincronizacao();
     return true;
   }catch(e){
-    alert("O armazenamento do navegador está cheio. Exclua testes antigos em Configurações.");
+    if(!silencioso) alert("O armazenamento do navegador está cheio. Exclua testes antigos em Configurações.");
     return false;
   }
 }
@@ -2220,7 +2220,17 @@ function setupCanvasAssinatura(){
     if (!drawing) return;
     drawing = false;
     if (!moved) return;
-    assinaturaVistoria.dataUrl = canvas.toDataURL("image/png");
+    // Comprime em JPEG pequeno (~480px) para não pesar demais no armazenamento local
+    const maxW = 480;
+    const fator = Math.min(1, maxW / canvas.width);
+    const tmp = document.createElement("canvas");
+    tmp.width = Math.round(canvas.width * fator);
+    tmp.height = Math.round(canvas.height * fator);
+    const tctx = tmp.getContext("2d");
+    tctx.fillStyle = "#ffffff";
+    tctx.fillRect(0, 0, tmp.width, tmp.height);
+    tctx.drawImage(canvas, 0, 0, tmp.width, tmp.height);
+    assinaturaVistoria.dataUrl = tmp.toDataURL("image/jpeg", 0.72);
   }
   canvas.addEventListener("pointerup", stop);
   canvas.addEventListener("pointercancel", stop);
@@ -2565,7 +2575,6 @@ function blocoPreenchido(b){
 }
 function finalizarAuditoria(){
   if(!authState.ready || !dadosAuditoria || !authState.profile.pode_laudo) return;
-  const antes=clonar(db);
   let preenchidos = 0;
   dadosAuditoria.paginas.forEach(pagina=>{
     pagina.blocos.forEach(bloco=>{
@@ -2619,10 +2628,13 @@ function finalizarAuditoria(){
   if(!db.tipos.includes(concluida.tipo)) db.tipos.push(concluida.tipo);
   if(!db.locais.includes(concluida.local)) db.locais.push(concluida.local);
   db.auditorias.push(concluida);
-  if(!saveDB()){db=antes;return;}
+  const salvo = saveDB(true);
   dadosAuditoria = null;
   assinaturaVistoria = { quem: "vistoriador", clienteNome: "", dataUrl: "" };
   sincronizarUsosMaquinas();
+  if(!salvo){
+    alert("O armazenamento do navegador está cheio. A vistoria ficará localmente aberta agora, mas não será salva neste aparelho. Exclua testes antigos em Configurações para liberar espaço.");
+  }
   abrirRelatorio(concluida.id);
 }
 function renderAuditorias(){
@@ -4562,13 +4574,6 @@ function renderConfig(){
             </div>
           </div>
         </div>` : ""}
-      <div class="card no-print">
-        <h3>Apresentação da nova parte</h3>
-        <p class="muted">Maquinário, Coordenador e Acesso por Matrícula — slides em PowerPoint.</p>
-        <div class="actions">
-          <a class="btn green" href="./Auditor-Pro-Nova-Parte.pptx" download="Auditor-Pro-Nova-Parte.pptx">⬇ Baixar slides (.pptx)</a>
-        </div>
-      </div>
       <div class="card">
         <h3>Trocar minha senha</h3>
         <p class="muted" style="margin-bottom:10px">Troca diretamente na conta — sem e-mail.</p>
