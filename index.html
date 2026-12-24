@@ -482,21 +482,19 @@ input:focus,textarea:focus,select:focus{
   display:grid;
   gap:12px;
   margin-top:12px;
-}
-.report-photo-row{
-  grid-template-columns:minmax(150px,185px) 1fr;
+  grid-template-columns:minmax(200px,230px) 1fr;
 }
 .report-photo-row img{
-  width:185px;
-  height:155px;
+  width:230px;
+  height:172px;
   object-fit:contain;
   border-radius:8px;
   background:var(--surface2);
   border:1px solid var(--border);
 }
 @media(max-width:800px){
-  .report-photo-row{grid-template-columns:145px 1fr;gap:10px}
-  .report-photo-row img{width:145px;height:125px}
+  .report-photo-row{grid-template-columns:160px 1fr;gap:10px}
+  .report-photo-row img{width:160px;height:140px}
 }
 .report-print-title{display:none}
 .report-record{border-top:1px solid var(--border);padding-top:12px;margin-top:12px}
@@ -684,8 +682,8 @@ body.dark .pill-num.na{background:#334155;color:#cbd5e1}
   .report-record{break-inside:avoid!important;page-break-inside:avoid!important;padding:4mm 0 1mm;margin:0}
   .report-record-heading{break-after:avoid-page;page-break-after:avoid}
   .report-photo-row{display:flex!important;align-items:flex-start;gap:5mm;break-inside:avoid!important;page-break-inside:avoid!important;margin-top:3mm}
-  .report-image{width:46mm;flex:0 0 46mm;break-inside:avoid!important;page-break-inside:avoid!important}
-  .report-photo-row img{display:block;width:46mm;height:38mm;max-width:100%;object-fit:contain;border-radius:0;break-inside:avoid!important;page-break-inside:avoid!important}
+  .report-image{width:55mm;flex:0 0 55mm;break-inside:avoid!important;page-break-inside:avoid!important}
+  .report-photo-row img{display:block;width:55mm;height:46mm;max-width:100%;object-fit:contain;border-radius:0;break-inside:avoid!important;page-break-inside:avoid!important}
   .report-photo-row>div:last-child{flex:1;min-width:0}
   .report-meta,.signature{break-inside:avoid!important;page-break-inside:avoid!important}
   .report-document .badge,.report-document .report-status{border:1px solid #94a3b8;background:#f1f5f9!important;color:#111!important}
@@ -702,6 +700,30 @@ body.dark .pill-num.na{background:#334155;color:#cbd5e1}
 #assinaturaCanvas{width:100%;height:200px;background:#fff;border:1px solid var(--border);border-radius:8px;touch-action:none;cursor:crosshair;display:block}
 .report-assinatura{text-align:center}
 .report-assinatura img{display:block;max-width:320px;max-height:150px;object-fit:contain;margin:0 auto}
+.report-score-card{display:flex;align-items:center;gap:18px;flex-wrap:wrap;border:1px solid var(--border);border-radius:12px;padding:14px 18px;margin-bottom:14px;background:var(--surface2)}
+.report-score-left{display:flex;flex-direction:column;gap:3px;min-width:180px}
+.report-score-label{font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--muted)}
+.report-score-num b{font-size:28px;font-weight:800}
+.report-score-num.ok b{color:var(--success)}
+.report-score-num.warn b{color:var(--warning)}
+.report-score-num.danger b{color:var(--danger)}
+.report-score-num.na b{color:var(--muted)}
+.report-score-num small{font-size:12px;color:var(--muted);font-weight:600}
+.report-score-stats{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;align-items:center}
+.report-score-qr{margin-left:auto;text-align:center}
+.report-score-qr small{display:block;font-size:9px;color:var(--muted);margin-top:4px}
+.signature-section .muted{margin:0 0 6px}
+.signature-canvas-wrap{margin:8px 0 4px}
+.signature-extra-chk{display:flex;gap:8px;align-items:center;margin:12px 0 8px;font-size:14px;font-weight:600;cursor:pointer}
+.signature-extra-chk input[type="checkbox"]{width:auto}
+#assinaturaExtraQuem{margin-bottom:8px}
+.report-assinatura-v{display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap;margin:12px 0}
+.report-assinatura-v img{max-width:220px;max-height:120px;object-fit:contain;border:1px dashed var(--border);border-radius:8px;background:#fff;padding:6px}
+.report-assinatura-v .assinatura-texto{text-align:left}
+@page {
+  size: A4 portrait;
+  margin: 18mm 12mm 16mm 12mm;
+}
 
 /* PLANOS E LIMITES */
 .plano-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px;margin-top:14px}
@@ -718,6 +740,16 @@ body.dark .plano-card.atual{box-shadow:0 0 0 2px #1e3a8a}
 .plano-card li.no .ico{color:#94a3b8}
 .plano-card .btn{margin-top:auto}
 .plano-selo{position:absolute;top:-10px;right:12px;background:var(--primary);color:#fff;border-radius:99px;padding:2px 9px;font-size:11px;font-weight:800}
+.plano-tag{position:absolute;top:-10px;left:12px;background:#7c3aed;color:#fff;border-radius:99px;padding:2px 9px;font-size:11px;font-weight:800}
+.plano-preco{display:flex;align-items:baseline;gap:5px;margin:6px 0 2px}
+.plano-preco-mensal{font-size:24px;font-weight:800;color:var(--text)}
+.plano-preco-sufixo{font-size:13px;color:var(--muted)}
+.plano-preco-ano{font-size:12px;color:var(--muted);margin:0 0 8px}
+.plano-preco-ano-tag{display:inline-block;padding:2px 7px;border-radius:99px;background:#dcfce7;color:#166534;font-size:10px;font-weight:700;margin-left:4px}
+.plano-hero{background:linear-gradient(135deg,var(--primary),var(--primary-dark));border-radius:12px;padding:18px 20px;color:#fff;margin-bottom:14px}
+.plano-hero h2{font-size:20px;margin:0 0 4px}
+.plano-hero p{margin:0;font-size:14px;opacity:.92}
+.plano-hero .muted{color:#dbeafe}
 .plano-tabela{width:100%;border-collapse:collapse;font-size:13px;margin-top:12px;display:block;overflow-x:auto}
 .plano-tabela th,.plano-tabela td{padding:8px 6px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
 .plano-tabela th{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
@@ -834,6 +866,7 @@ body.dark .plano-aviso{background:#1e293b;color:#fde68a}
 <aside class="sidebar" id="sidebar">
   <div class="logo">🛡️ Auditor Pró</div>
   <button class="menu new" onclick="novaVistoria()">＋ NOVA VISTORIA</button>
+  <button class="menu" id="menuVistoriaEmAndamento" onclick="abrirVistoriaEmAndamento()">📝 Vistoria</button>
   <button class="menu active" data-view="painel" onclick="navigate('painel')">🏠 Painel</button>
   <button class="menu" id="menuAgenda" data-plano-agenda data-view="agenda" onclick="navigate('agenda')">📅 Agenda</button>
   <button class="menu" data-view="auditorias" onclick="navigate('auditorias')">📋 Auditorias Feitas</button>
@@ -1022,11 +1055,10 @@ function rotuloAcesso(){
    O plano é comercial e vem do cadastro da empresa. O gerente
    não altera o próprio plano dentro do app.
    ========================================================= */
-const CONTATO_COMERCIAL = { whatsapp:"", email:"" };
 const PLANOS = {
-  solo:    {nome:"Solo",    usuarios:1,        agenda:false, graficos:false, onboarding:false, suporte:"Padrão",     resumo:"Para o profissional autônomo que vistoria sozinho."},
-  equipe:  {nome:"Equipe",  usuarios:5,        agenda:true,  graficos:true,  onboarding:false, suporte:"Padrão",     resumo:"Para uma equipe pequena, com agenda e indicadores."},
-  empresa: {nome:"Empresa", usuarios:Infinity, agenda:true,  graficos:true,  onboarding:true,  suporte:"Prioritário", resumo:"Sem limite de usuários, com onboarding e suporte prioritário."}
+  solo:    {nome:"Solo",    usuarios:1,        agenda:false, graficos:false, onboarding:false, suporte:"Padrão",     resumo:"Para o profissional autônomo que vistoria sozinho.", precoMensal:"R$ 49,90", precoAnual:"R$ 499", etiqueta:""},
+  equipe:  {nome:"Equipe",  usuarios:5,        agenda:true,  graficos:true,  onboarding:false, suporte:"Padrão",     resumo:"Para uma equipe pequena, com agenda e indicadores.", precoMensal:"R$ 129,90", precoAnual:"R$ 1.299", etiqueta:"MAIS ESCOLHIDO"},
+  empresa: {nome:"Empresa", usuarios:Infinity, agenda:true,  graficos:true,  onboarding:true,  suporte:"Prioritário", resumo:"Sem limite de usuários, com onboarding e suporte prioritário.", precoMensal:"R$ 279,90", precoAnual:"R$ 2.799", etiqueta:""}
 };
 function planoAtual(){
   const chave=String(authState.empresa && authState.empresa.plano || "").toLowerCase();
@@ -1051,15 +1083,10 @@ function aplicarPlanoNaInterface(){
   const itemPlanos=document.getElementById("managerPlanos");
   if(itemPlanos) itemPlanos.classList.toggle("hidden",!ehGestor());
 }
-function linkContratacao(chave){
-  const msg="Olá! Quero contratar o plano "+PLANOS[chave].nome+" do Auditor Pró.";
-  if(CONTATO_COMERCIAL.whatsapp) return "https://wa.me/"+CONTATO_COMERCIAL.whatsapp.replace(/\D/g,"")+"?text="+encodeURIComponent(msg);
-  if(CONTATO_COMERCIAL.email) return "mailto:"+CONTATO_COMERCIAL.email+"?subject="+encodeURIComponent("Plano "+PLANOS[chave].nome+" do Auditor Pró")+"&body="+encodeURIComponent(msg);
-  return "";
-}
 function planoCardHTML(chave){
   const p=PLANOS[chave], atual=chave===planoAtual();
   const itens=[
+    ["ok","Laudos ilimitados"],
     ["ok",p.usuarios===1?"1 usuário":p.usuarios===Infinity?"Usuários ilimitados":"Até "+p.usuarios+" usuários"],
     ["ok","1 empresa (código AUD-XXXXXX)"],
     ["ok","Checklists personalizados"],
@@ -1071,16 +1098,18 @@ function planoCardHTML(chave){
     [p.onboarding?"ok":"no","Onboarding com checklist cadastrado"],
     ["ok","Suporte "+p.suporte.toLowerCase()]
   ];
-  const link=linkContratacao(chave);
   const acao = atual
     ? '<span class="plano-limite" style="text-align:center">Plano atual</span>'
-    : link
-      ? '<a class="btn full secondary" href="'+esc(link)+'" target="_blank" rel="noopener">Solicitar contratação</a>'
-      : '<p class="muted" style="margin:0">Fale com a Ross Tecnologia Digital para contratar.</p>';
+    : '<p class="muted" style="margin:0;text-align:center">Fale com a Ross Tecnologia Digital para contratar.</p>';
   return `<div class="plano-card${atual?" atual":""}">
     ${atual?'<span class="plano-selo">ATUAL</span>':''}
+    ${p.etiqueta?'<span class="plano-tag">'+esc(p.etiqueta)+'</span>':''}
     <h3>${esc(p.nome)}</h3>
     <p class="plano-resumo">${esc(p.resumo)}</p>
+    <div class="plano-preco">
+      <span class="plano-preco-mensal">${esc(p.precoMensal)}</span><span class="plano-preco-sufixo">/mês</span>
+    </div>
+    <p class="plano-preco-ano">ou ${esc(p.precoAnual)}/ano <span class="plano-preco-ano-tag">2 meses grátis</span></p>
     <ul>${itens.map(([tipo,texto])=>`<li class="${tipo}"><span class="ico">${tipo==="ok"?"✓":"—"}</span><span>${esc(texto)}</span></li>`).join("")}</ul>
     ${acao}
   </div>`;
@@ -1115,19 +1144,26 @@ function renderPlanos(){
   const uso=Number.isFinite(p.usuarios) ? ativos+" de "+p.usuarios+" usuários ativos" : ativos+" usuários ativos";
   const excedeu=Number.isFinite(p.usuarios) && ativos>p.usuarios;
   appContent.innerHTML=`<div class="content">
+    <div class="plano-hero">
+      <h2>Auditor Pró — Planos e limites</h2>
+      <p class="muted">Laudos ilimitados em todos os planos. Sem contar vistoria. Sem surpresa no fim do mês.</p>
+    </div>
     <div class="card">
       <h2>Planos e limites</h2>
-      <p class="muted">Plano atual da empresa <b>${esc(authState.empresa?authState.empresa.nome:"")}</b>:</p>
-      <div class="actions"><span class="plano-limite">Plano ${esc(p.nome)}</span><span class="plano-limite">${esc(uso)}</span><span class="plano-limite">Suporte ${esc(p.suporte.toLowerCase())}</span></div>
+      <p class="muted" style="margin:0 0 10px">Plano atual da empresa <b>${esc(authState.empresa?authState.empresa.nome:"")}</b>:</p>
+      <div class="actions">
+        <span class="plano-limite">Plano ${esc(p.nome)}</span>
+        <span class="plano-limite">${esc(uso)}</span>
+      </div>
       ${excedeu?`<div class="plano-aviso">Há mais contas ativas do que o plano permite. Nenhuma conta será desativada automaticamente; regularize a equipe para liberar novas ativações.</div>`:""}
       <div class="plano-grid">${["solo","equipe","empresa"].map(planoCardHTML).join("")}</div>
-      <div class="plano-aviso">O plano é ativado pela Ross Tecnologia Digital após a contratação. O gerente não altera o próprio plano pelo aplicativo.</div>
     </div>
     <div class="card">
       <h3>Comparativo dos planos</h3>
       <table class="plano-tabela">
         <thead><tr><th>Recurso / limite</th><th>Solo</th><th>Equipe</th><th>Empresa</th></tr></thead>
         <tbody>
+          <tr><td>Laudos</td><td class="sim">Ilimitados</td><td class="sim">Ilimitados</td><td class="sim">Ilimitados</td></tr>
           <tr><td>Usuários</td><td>1</td><td>Até 5</td><td>Ilimitados</td></tr>
           <tr><td>Empresas (código AUD-XXXXXX)</td><td>1</td><td>1</td><td>1 por contrato</td></tr>
           <tr><td>Checklists personalizados</td><td class="sim">Sim</td><td class="sim">Sim</td><td class="sim">Sim</td></tr>
@@ -1138,22 +1174,19 @@ function renderPlanos(){
           <tr><td>Gráficos e Balanço Geral Inteligente</td><td class="nao">—</td><td class="sim">Sim</td><td class="sim">Sim</td></tr>
           <tr><td>Onboarding com checklist cadastrado</td><td class="nao">—</td><td class="nao">—</td><td class="sim">Sim</td></tr>
           <tr><td>Suporte</td><td>Padrão</td><td>Padrão</td><td>Prioritário</td></tr>
+          <tr><td>Preço</td><td>R$ 49,90/mês · R$ 499/ano</td><td>R$ 129,90/mês · R$ 1.299/ano</td><td>R$ 279,90/mês · R$ 2.799/ano</td></tr>
         </tbody>
       </table>
     </div>
     ${atual==="empresa" && !db.checklists.some(c=>c.onboarding) ? `<div class="card"><h3>Onboarding da empresa</h3><p class="muted">Seu plano inclui o onboarding com um checklist cadastrado. Ele fica disponível na criação de novas vistorias.</p><button class="btn full" onclick="aplicarChecklistOnboarding()">Cadastrar checklist de onboarding</button></div>`:""}
     <div class="card">
-      <h3>Vistorias e armazenamento</h3>
-      <p class="muted">Limite generoso definido na validação do piloto, conforme o uso real de vistorias por mês e volume de fotos. Não há bloqueio automático nesta fase.</p>
-    </div>
-    <div class="card">
-      <h3>Fica de fora em todos os planos (por enquanto)</h3>
+      <h3>Observações / termos</h3>
       <ul class="plano-fora">
-        <li>Integração com outros sistemas da empresa.</li>
-        <li>Personalização visual além do logo no laudo.</li>
-        <li>Desenvolvimento de recursos sob encomenda.</li>
+        <li>Laudos ilimitados para uso da própria empresa contratante.</li>
+        <li>Cada usuário deve usar seu próprio login; acessos duplicados ou compartilhados podem ser encerrados por segurança.</li>
+        <li>Histórico e fotos guardados conforme a política de retenção vigente, com aviso prévio antes de qualquer arquivamento.</li>
       </ul>
-      <p class="muted" style="margin-top:10px">Um pedido de integração ou recurso novo entra como demanda futura, sem prazo prometido.</p>
+      <p class="plano-aviso">Não registre apenas o problema. Mapeie a solução. · <b>Ross Tecnologia Digital</b></p>
     </div>
   </div>`;
   aplicarPlanoNaInterface();
@@ -1298,6 +1331,8 @@ async function registrarConta(event){
 }
 function bloquearConta(){
   authState.epoch++;
+  pararVerificacaoDeLogin();
+  deviceIdLocal = "";
   authState.loading=false;
   authState.ready=false;
   authState.user=null;
@@ -1443,6 +1478,38 @@ function copiarCodigoEmpresa(){
     prompt("Copie o código:",codigo);
   }
 }
+function obterDeviceId(){
+  let id = localStorage.getItem("auditor_pro_device_id");
+  if (!id) {
+    id = (crypto.randomUUID ? crypto.randomUUID() : "dv_" + Date.now() + "_" + Math.random().toString(36).slice(2, 10));
+    try { localStorage.setItem("auditor_pro_device_id", id); } catch (e) {}
+  }
+  return id;
+}
+let deviceIdLocal = "";
+let conflitoLoginTimer = null;
+async function verificarConflitoDeLogin(){
+  if (!authState.ready || !authState.user || !authState.client || !deviceIdLocal) return;
+  const epoch = authState.epoch;
+  try {
+    const { data, error } = await authState.client.from(CLOUD_TABLE).select("dados").eq("owner_id", authState.user.id).maybeSingle();
+    if (error || !data || epoch !== authState.epoch) return;
+    const remoto = normalizarDB(data.dados);
+    if (remoto && remoto.deviceId && remoto.deviceId !== deviceIdLocal) {
+      try { await authState.client.auth.signOut({scope:"local"}); } catch (e) {}
+      bloquearConta();
+      mostrarAcesso("Sua conta foi conectada em outro aparelho. Você foi desconectado deste aparelho.");
+    }
+  } catch (e) {}
+}
+function iniciarVerificacaoDeLogin(){
+  clearInterval(conflitoLoginTimer);
+  conflitoLoginTimer = setInterval(verificarConflitoDeLogin, 30000);
+}
+function pararVerificacaoDeLogin(){
+  clearInterval(conflitoLoginTimer);
+  conflitoLoginTimer = null;
+}
 async function carregarContaAutenticada(){
   if(authState.loading || authState.recovery) return;
   authState.loading=true;
@@ -1507,8 +1574,14 @@ async function carregarContaAutenticada(){
     document.getElementById("managerMenu").classList.toggle("hidden",!ehGestor());
     document.getElementById("sessionInfo").innerHTML=`<strong>${esc(perfil.nome || "—")}</strong>Matrícula: ${esc(perfil.matricula || "—")}
 ${rotuloAcesso()} · ${ehGestor()?"acesso à equipe":"vistorias próprias"}${authState.empresa?`<br>🏢 ${esc(authState.empresa.nome)}`:""}`;
+    deviceIdLocal = obterDeviceId();
+    db.deviceId = deviceIdLocal;
+    try { saveDB(true); } catch (e) {}
+    iniciarVerificacaoDeLogin();
     applySettings();
     navigate("painel");
+    laudoSeInserido = laudoDaUrl();
+    if (laudoSeInserido) setTimeout(() => abrirLaudoDoQr(laudoSeInserido), 50);
     definirStatusSync(syncMeta.conflict?"Conflito: confira Configurações":syncMeta.pending?"Alterações pendentes":"Dados sincronizados",syncMeta.conflict?"error":syncMeta.pending?"pending":"");
     if(syncMeta.pending && !syncMeta.conflict) agendarSincronizacao();
   }catch(error){
@@ -1623,6 +1696,45 @@ function dataHora(valor=new Date()){
    LOGO DA EMPRESA NO LAUDO
    ========================================================= */
 /* Cabeçalho do laudo (tela): logo da empresa à esquerda, código à direita. */
+function scoreCardTelaHTML(auditoria){
+  const r = calcularScoreLaudo(auditoria);
+  const classe = classeScoreLaudo(r.score);
+  return `<div class="report-score-card">
+    <div class="report-score-left">
+      <span class="report-score-label">Avaliação da vistoria</span>
+      <span class="report-score-num ${classe}"><b>${r.score === null ? "—" : r.score}</b><small>/100</small></span>
+    </div>
+    <div class="report-score-stats">
+      <span>✅ ${r.conforme}</span>
+      <span>❌ ${r.naoConforme}</span>
+      <span>⚪ ${r.na}</span>
+      <span class="muted">📊 ${r.avaliados} avaliado(s) · ${r.semSituacao} sem situação</span>
+    </div>
+    <div class="report-score-qr">
+      <img id="qrCodeLaudo" alt="QR Code de validação" src="${auditoria.qrDataUrl || "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="}" style="display:block;width:84px;height:84px;object-fit:contain;margin:0 auto">
+      <small>Escaneie p/ abrir o laudo</small>
+    </div>
+  </div>`;
+}
+function assinaturaTelaHTML(assinatura){
+  const sig = assinatura || {};
+  const av = sig.vistoriador || null;
+  const antigo = (!av && sig.quem && sig.nome) ? { quem: sig.quem, nome: sig.nome, dataUrl: sig.dataUrl, assinadoEm: sig.assinadoEm } : (av || null);
+  const extra = sig.extra || null;
+  const renderLinha = (s, rotulo) => {
+    if (!s || !s.dataUrl) return "";
+    return `<div class="report-assinatura-v">
+      <img src="${s.dataUrl}" alt="Assinatura">
+      <div class="assinatura-texto">
+        <p style="font-weight:600;margin:0">${esc(s.nome)}</p>
+        <p class="muted" style="margin:2px 0 0">${rotulo} · 📅 ${esc(dataHora(s.assinadoEm))}</p>
+      </div>
+    </div>`;
+  };
+  let html = renderLinha(antigo, antigo && antigo.quem === "cliente" ? "Cliente" : "Vistoriador");
+  if (extra) html += renderLinha(extra, "Assinatura adicional");
+  return html;
+}
 function cabecalhoLaudoHTML(){
   const nomeEmpresa=authState.empresa && authState.empresa.nome ? authState.empresa.nome : "";
   const logo=temLogoEmpresa() ? db.empresaLogo.dados : "";
@@ -1884,9 +1996,14 @@ const humores = [
   {n:10,face:"🤩",texto:"Excelente",cor:"#15803d"}
 ];
 let assinaturaVistoria = { quem:"vistoriador", clienteNome:"", dataUrl:"" };
+let assinaturaExtra = { nome:"", dataUrl:"" };
+let assinaturaExtraMarcada = false;
 function novaVistoria(){
   if(!authState.ready) return mostrarAcesso();
+  if (dadosAuditoria && !confirm("Há uma vistoria em andamento. Iniciar uma nova vistoria e descartar a atual?")) return;
   assinaturaVistoria = { quem:"vistoriador", clienteNome:"", dataUrl:"" };
+  assinaturaExtra = { nome:"", dataUrl:"" };
+  assinaturaExtraMarcada = false;
   if(!authState.profile.pode_laudo){alert("Seu acesso não está autorizado a emitir laudos. Fale com o gerente.");return;}
   if(!String(authState.profile.matricula||"").trim()){alert("Peça ao gerente para preencher sua matrícula em Equipe e Permissões antes da primeira vistoria.");return;}
   humorSelecionado = 0;
@@ -1918,6 +2035,16 @@ function novaVistoria(){
       </button>
     </div>
   `;
+}
+function abrirVistoriaEmAndamento(){
+  if (!authState.ready) return;
+  if (!dadosAuditoria){
+    alert("Nenhuma vistoria em andamento.");
+    return;
+  }
+  currentView = "vistoria";
+  document.querySelectorAll(".menu[data-view]").forEach(b=>b.classList.remove("active"));
+  mostrarExecucao();
 }
 function selecionarHumor(numero){
   humorSelecionado = numero;
@@ -2158,32 +2285,42 @@ function renderExecucao(){
       <button class="btn green full" onclick="adicionarBloco()">
         ➕ Adicionar Registro
       </button>
-      <button class="btn full" onclick="finalizarAuditoria()">
-        ✅ Finalizar Vistoria
-      </button>
       <!-- ASSINATURA -->
       <div class="signature-section no-print" id="assinaturaSection">
         <h3>✍️ Assinatura</h3>
-        <p class="muted" style="margin:0 0 10px">Assine com o lápis para validar e autenticar esta vistoria.</p>
-        <div class="signature-who">
-          <label><input type="radio" name="quemAssina" value="vistoriador" ${assinaturaVistoria.quem !== "cliente" ? "checked" : ""} onchange="alternarQuemAssina()"> Vistoriador (eu)</label>
-          <label><input type="radio" name="quemAssina" value="cliente" ${assinaturaVistoria.quem === "cliente" ? "checked" : ""} onchange="alternarQuemAssina()"> Cliente</label>
+        <p class="muted">Assine com o lápis para validar e autenticar esta vistoria.</p>
+        <div class="signature-canvas-wrap">
+          <label class="muted" style="display:block;margin-bottom:4px">Vistoriador (eu)</label>
+          <canvas id="assinaturaCanvas" width="720" height="170"></canvas>
         </div>
-        <input id="assinaturaClienteNome" class="${assinaturaVistoria.quem === "cliente" ? "" : "hidden"}" type="text" maxlength="120" placeholder="Nome do cliente que vai assinar" value="${esc(assinaturaVistoria.clienteNome)}" oninput="atualizarClienteAssinante(this.value)">
-        <canvas id="assinaturaCanvas" width="720" height="200"></canvas>
-        <div class="actions">
-          <button class="btn secondary" onclick="limparAssinatura()">Limpar assinatura</button>
+        <label class="signature-extra-chk">
+          <input type="checkbox" id="assinaturaExtraChk" ${assinaturaExtraMarcada ? "checked" : ""} onchange="alternarAssinaturaExtra(this.checked)">
+          Adicionar assinatura de outra pessoa
+        </label>
+        <div id="assinaturaExtraWrap" class="${assinaturaExtraMarcada ? "" : "hidden"}">
+          <label class="muted" style="display:block;margin-bottom:4px">Quem vai assinar?</label>
+          <input id="assinaturaExtraQuem" type="text" maxlength="120" placeholder="Ex: Cliente, Gerente…" value="${esc(assinaturaExtra.nome || "Cliente")}" oninput="atualizarAssinaturaExtraQuem(this.value)">
+          <canvas id="assinaturaCanvasExtra" width="720" height="170"></canvas>
+          <div class="actions">
+            <button class="btn secondary" type="button" onclick="limparAssinaturaExtra()">Limpar assinatura</button>
+          </div>
+        </div>
+        <div class="actions" style="margin-top:10px">
+          <button class="btn secondary" type="button" onclick="limparAssinatura()">Limpar assinatura</button>
         </div>
       </div>
+      <button class="btn full" onclick="finalizarAuditoria()">
+        ✅ Finalizar Vistoria
+      </button>
       <button class="btn secondary full" onclick="cancelarVistoria()">
         Cancelar
       </button>
     </div>
   `;
-  setupCanvasAssinatura();
+  setupCanvasAssinaturaMain();
 }
-function setupCanvasAssinatura(){
-  const canvas = document.getElementById("assinaturaCanvas");
+function setupCanvasAssinatura(canvasId, target){
+  const canvas = document.getElementById(canvasId);
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
   ctx.strokeStyle = "#1e3a8a";
@@ -2220,7 +2357,6 @@ function setupCanvasAssinatura(){
     if (!drawing) return;
     drawing = false;
     if (!moved) return;
-    // Comprime em JPEG pequeno (~480px) para não pesar demais no armazenamento local
     const maxW = 480;
     const fator = Math.min(1, maxW / canvas.width);
     const tmp = document.createElement("canvas");
@@ -2230,26 +2366,40 @@ function setupCanvasAssinatura(){
     tctx.fillStyle = "#ffffff";
     tctx.fillRect(0, 0, tmp.width, tmp.height);
     tctx.drawImage(canvas, 0, 0, tmp.width, tmp.height);
-    assinaturaVistoria.dataUrl = tmp.toDataURL("image/jpeg", 0.72);
+    target.dataUrl = tmp.toDataURL("image/jpeg", 0.72);
   }
   canvas.addEventListener("pointerup", stop);
   canvas.addEventListener("pointercancel", stop);
   canvas.addEventListener("pointerleave", stop);
-  // Restaura a assinatura anterior (em caso de re-render)
-  if (assinaturaVistoria.dataUrl) {
+  if (target.dataUrl) {
     const img = new Image();
     img.onload = () => { ctx.drawImage(img, 0, 0, canvas.width, canvas.height); };
-    img.src = assinaturaVistoria.dataUrl;
+    img.src = target.dataUrl;
   }
 }
-function alternarQuemAssina(){
-  const quem = (document.querySelector('input[name="quemAssina"]:checked') || {}).value || "vistoriador";
-  assinaturaVistoria.quem = quem;
-  const cliente = document.getElementById("assinaturaClienteNome");
-  if (cliente) cliente.classList.toggle("hidden", quem !== "cliente");
+function setupCanvasAssinaturaMain(){
+  setupCanvasAssinatura("assinaturaCanvas", assinaturaVistoria);
+  if (assinaturaExtraMarcada) {
+    setupCanvasAssinatura("assinaturaCanvasExtra", assinaturaExtra);
+  }
 }
-function atualizarClienteAssinante(valor){
-  assinaturaVistoria.clienteNome = valor;
+function alternarAssinaturaExtra(marcada){
+  assinaturaExtraMarcada = !!marcada;
+  const wrap = document.getElementById("assinaturaExtraWrap");
+  if (wrap) wrap.classList.toggle("hidden", !assinaturaExtraMarcada);
+  if (!assinaturaExtraMarcada) {
+    const ctx = document.getElementById("assinaturaCanvasExtra");
+    if (ctx) { const c2 = ctx.getContext("2d"); c2.fillStyle = "#ffffff"; c2.fillRect(0, 0, ctx.width, ctx.height); }
+    assinaturaExtra = { nome: assinaturaExtra.nome || "", dataUrl: "" };
+  } else {
+    const input = document.getElementById("assinaturaExtraQuem");
+    if (input && !String(input.value || "").trim()) input.value = "Cliente";
+    atualizarAssinaturaExtraQuem(input ? input.value : "");
+    requestAnimationFrame(() => setupCanvasAssinatura("assinaturaCanvasExtra", assinaturaExtra));
+  }
+}
+function atualizarAssinaturaExtraQuem(valor){
+  assinaturaExtra.nome = valor;
 }
 function limparAssinatura(){
   const canvas = document.getElementById("assinaturaCanvas");
@@ -2260,12 +2410,24 @@ function limparAssinatura(){
   }
   assinaturaVistoria.dataUrl = "";
 }
-function montarAssinatura(nomeFallback){
-  const quem = assinaturaVistoria.quem === "cliente" ? "cliente" : "vistoriador";
-  const nome = quem === "cliente"
-    ? String(assinaturaVistoria.clienteNome || "").trim()
-    : nomeFallback;
-  return { quem, nome, dataUrl: assinaturaVistoria.dataUrl || "", assinadoEm: new Date().toISOString() };
+function limparAssinaturaExtra(){
+  const canvas = document.getElementById("assinaturaCanvasExtra");
+  if (canvas) {
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  assinaturaExtra.dataUrl = "";
+}
+function montarAssinatura(nomeVistoriador){
+  const hoje = new Date().toISOString();
+  const assinatura = {
+    vistoriador: { quem: "vistoriador", nome: nomeVistoriador, dataUrl: assinaturaVistoria.dataUrl || "", assinadoEm: hoje },
+  };
+  if (assinaturaExtraMarcada) {
+    assinatura.extra = { quem: "extra", nome: String(assinaturaExtra.nome || "").trim(), dataUrl: assinaturaExtra.dataUrl || "", assinadoEm: hoje };
+  }
+  return assinatura;
 }
 function carregarPadraoPagina(){
   if(!dadosAuditoria) return;
@@ -2474,6 +2636,8 @@ function cancelarVistoria(){
   if(confirm("Cancelar e descartar esta vistoria?")){
     dadosAuditoria = null;
     assinaturaVistoria = { quem:"vistoriador", clienteNome:"", dataUrl:"" };
+    assinaturaExtra = { nome:"", dataUrl:"" };
+    assinaturaExtraMarcada = false;
     navigate("painel");
   }
 }
@@ -2592,10 +2756,15 @@ function finalizarAuditoria(){
     if (secao) secao.scrollIntoView({ behavior: "smooth", block: "center" });
     return;
   }
-  const quemSel = assinaturaVistoria.quem === "cliente" ? "cliente" : "vistoriador";
-  if (quemSel === "cliente" && !String(assinaturaVistoria.clienteNome || "").trim()){
-    alert("Informe o nome do cliente no campo Assinatura → Cliente.");
-    return;
+  if (assinaturaExtraMarcada) {
+    if (!String(assinaturaExtra.nome || "").trim()){
+      alert("Informe quem vai assinar a segunda assinatura.");
+      return;
+    }
+    if (!assinaturaExtra.dataUrl){
+      alert("Assine a segunda assinatura antes de finalizar.");
+      return;
+    }
   }
   const funcionario = db.equipe.find(
     f=>f.matricula===dadosAuditoria.matricula
@@ -2631,6 +2800,8 @@ function finalizarAuditoria(){
   const salvo = saveDB(true);
   dadosAuditoria = null;
   assinaturaVistoria = { quem: "vistoriador", clienteNome: "", dataUrl: "" };
+  assinaturaExtra = { nome: "", dataUrl: "" };
+  assinaturaExtraMarcada = false;
   sincronizarUsosMaquinas();
   if(!salvo){
     alert("O armazenamento do navegador está cheio. A vistoria ficará localmente aberta agora, mas não será salva neste aparelho. Exclua testes antigos em Configurações para liberar espaço.");
@@ -2692,6 +2863,7 @@ function abrirRelatorio(id){
     </div>
     <div class="content report-document">
       ${cabecalhoLaudoHTML()}
+      ${scoreCardTelaHTML(auditoria)}
       <div class="card report-meta">
         <h2>${esc(auditoria.tipo)}</h2>
         <p><b>Local / Setor:</b> ${esc(auditoria.local)}</p>
@@ -2710,10 +2882,10 @@ function abrirRelatorio(id){
 <b>${esc(cargoExibicao(auditoria.cargoFuncionario))}</b></div>
           <div><span class="muted">Matrícula</span>
 <b>${esc(auditoria.matricula)}</b></div>
-          <div>
+          ${ehAdministrador() && humor ? `<div>
             <span class="muted">Como Estou (Bem-estar)</span>
-            <b>${humor ? humor.face+" "+humor.n+"/10 ("+humor.texto+")" : auditoria.humor+"/10"}</b>
-          </div>
+            <b>${humor.face+" "+humor.n+"/10 ("+humor.texto+")"}</b>
+          </div>` : ""}
         </div>
       </div>
       ${auditoria.paginas.map((pagina,index)=>`
@@ -2745,9 +2917,7 @@ function abrirRelatorio(id){
       ${auditoria.assinatura ? `
         <div class="card report-assinatura">
           <h3>✍️ Assinatura</h3>
-          <img src="${auditoria.assinatura.dataUrl}" alt="Assinatura">
-          <p style="margin-top:6px;font-weight:600">${esc(auditoria.assinatura.nome)}</p>
-          <p class="muted" style="margin-top:4px">${auditoria.assinatura.quem === "cliente" ? "Cliente" : "Vistoriador"} · 📅 ${esc(dataHora(auditoria.assinatura.assinadoEm))}</p>
+          ${assinaturaTelaHTML(auditoria.assinatura)}
         </div>
       ` : ""}
       <div class="report-actions no-print">
@@ -2759,6 +2929,95 @@ function abrirRelatorio(id){
       ${botoesCompartilhar}
     </div>
   `;
+  mostrarQRDoLaudo(auditoria);
+}
+function calcularScoreLaudo(auditoria){
+  let conforme = 0, naoConforme = 0, na = 0, semSituacao = 0;
+  (auditoria.paginas || []).forEach(p => {
+    (p.blocos || []).forEach(b => {
+      if (!b) return;
+      const temConteudo = String(b.item || "").trim() || String(b.desc || "").trim() || b.foto || b.status;
+      if (!temConteudo) return;
+      if (b.status === "Conforme") conforme++;
+      else if (b.status === "Não Conforme") naoConforme++;
+      else if (b.status === "N/A") na++;
+      else semSituacao++;
+    });
+  });
+  const avaliados = conforme + naoConforme;
+  const score = avaliados > 0 ? Math.round(conforme / avaliados * 100) : null;
+  return { conforme, naoConforme, na, semSituacao, avaliados, score };
+}
+function classeScoreLaudo(score){
+  if (score === null) return "na";
+  if (score >= 85) return "ok";
+  if (score >= 65) return "warn";
+  return "danger";
+}
+function textoScoreLaudo(score){
+  return score === null ? "—" : score + "/100";
+}
+const QR_URL = "https://cdn.jsdelivr.net/npm/qrcode@1/build/qrcode.min.js";
+async function qrDoAuditoria(auditoria){
+  if (auditoria.qrDataUrl) return auditoria.qrDataUrl;
+  // QR aponta para o app: ao escanear, abre direto o laudo (?laudo=<id>)
+  const url = new URL(location.pathname || "/", location.origin).toString() + "?laudo=" + encodeURIComponent(auditoria.id);
+  try {
+    await carregarBiblioteca(QR_URL);
+    const dataUrl = await window.QRCode.toDataURL(url, { width: 300, margin: 1, errorCorrectionLevel: "M", color: { dark: "#0f172a", light: "#ffffff" } });
+    auditoria.qrDataUrl = dataUrl;
+    return dataUrl;
+  } catch (e) {
+    return "";
+  }
+}
+let laudoSeInserido = "";
+function laudoDaUrl(){
+  const params = new URLSearchParams(location.search);
+  const id = params.get("laudo");
+  if (!id) return null;
+  history.replaceState(null, "", location.pathname);
+  return id;
+}
+async function abrirLaudoDoQr(id){
+  if (!id || !authState.ready) return;
+  const auditoria = db.auditorias.find(a => a.id === id);
+  if (auditoria) {
+    abrirRelatorio(id);
+    return;
+  }
+  navigate("auditorias");
+  alert("Laudo não encontrado nesta conta. Se ele foi criado em outra conta, entre com a mesma conta antes de escanear o QR.");
+}
+function mostrarQRDoLaudo(auditoria){
+  if (auditoria.qrPromise) return auditoria.qrPromise;
+  auditoria.qrPromise = qrDoAuditoria(auditoria).then(url => {
+    if (url) {
+      auditoria.qrDataUrl = url;
+      const img = document.getElementById("qrCodeLaudo");
+      if (img) img.src = url;
+    }
+  }).catch(() => null);
+  return auditoria.qrPromise;
+}
+function instalarRodapePaginacao(codigo){
+  let el = document.getElementById("laudoPagedFooter");
+  if (!el) {
+    el = document.createElement("style");
+    el.id = "laudoPagedFooter";
+    document.head.appendChild(el);
+  }
+  el.textContent = `@page {
+    size: A4 portrait;
+    margin: 18mm 12mm 16mm 12mm;
+    @bottom-center {
+      content: "Página " counter(page) " de " counter(pages) " · Código ${codigo}";
+      font-family: Arial, sans-serif;
+      font-size: 9pt;
+      color: #475569;
+      letter-spacing: 0.3px;
+    }
+  }`;
 }
 function usaImpressaoNativa(){
   // Android (Chrome, APK/TWA e WebView) ignora window.print(); nesses casos o PDF é gerado direto no app.
@@ -2780,6 +3039,9 @@ async function salvarPDFLaudo(id,forcarGeracao=false){
   if(!auditoria) return;
   const epoch=authState.epoch;
   if(!forcarGeracao && usaImpressaoNativa()){
+    await qrDoAuditoria(auditoria).catch(()=>"");
+    const codigoEmpresaPrint = (authState.empresa && authState.empresa.codigo) || "aud-000000";
+    instalarRodapePaginacao(codigoEmpresaPrint);
     const aposImprimir = ()=>{
       setTimeout(()=>{
         if(epoch!==authState.epoch || !authState.ready) return;
@@ -2860,7 +3122,7 @@ function htmlLaudoParaPDF(auditoria){
       ${(pagina.blocos||[]).map((b,bIdx)=>`
         <div class="pdf-registro" style="display:flex;gap:14px;align-items:flex-start;border-bottom:1px solid #e2e8f0;padding:10px 0;page-break-inside:avoid;break-inside:avoid">
           <div style="width:240px;flex:0 0 240px">
-            ${b.foto ? `<img src="${b.foto}" alt="" style="display:block;width:275px;height:205px;object-fit:contain;background:#f1f5f9;border:1px solid #e2e8f0">` : `<div style="width:240px;height:80px;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:12px;background:#f8fafc;border:1px solid #e2e8f0">Sem foto</div>`}
+            ${b.foto ? `<img src="${b.foto}" alt="" style="display:block;width:290px;height:215px;object-fit:contain;background:#f1f5f9;border:1px solid #e2e8f0">` : `<div style="width:240px;height:80px;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:12px;background:#f8fafc;border:1px solid #e2e8f0">Sem foto</div>`}
             ${b.timestamp ? `<div style="font-size:12px;font-weight:700;color:#0f172a;margin-top:5px;text-align:center">📅 ${esc(b.timestamp)}</div>` : ""}
           </div>
           <div style="flex:1;min-width:0;font-size:13px">
@@ -3205,7 +3467,7 @@ function iniciarNotificacoes(){
   };
   notifTimer=setTimeout(tick,60000);
 }
-document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") carregarNotificacoes(); });
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"){ carregarNotificacoes(); verificarConflitoDeLogin(); } });
 function base64UrlParaBytes(texto){
   const pad=texto.length%4 ? "=".repeat(4-texto.length%4) : "";
   const bin=atob((texto+pad).replace(/-/g,"+").replace(/_/g,"/"));
@@ -5175,7 +5437,7 @@ function atualizarConexaoRodape(){
   const online=navigator.onLine;
   el.innerHTML=`Conectado em: <b>${esc(descreverPlataforma())}</b><br><span style="color:${online?"#86efac":"#fca5a5"}">${online?"● Online":"● Sem conexão"}</span>`;
 }
-window.addEventListener("online",()=>{atualizarConexaoRodape(); if(authState.ready && syncMeta.pending) agendarSincronizacao();});
+window.addEventListener("online",()=>{atualizarConexaoRodape(); if(authState.ready){ verificarConflitoDeLogin(); if(syncMeta.pending) agendarSincronizacao(); } });
 window.addEventListener("offline",()=>{atualizarConexaoRodape(); if(authState.ready) definirStatusSync("Sem conexão. Alterações ficam no aparelho.","pending");});
 applySettings();
 mostrarVersao();
