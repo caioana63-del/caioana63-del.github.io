@@ -716,6 +716,20 @@ body.dark .pill-num.na{background:#334155;color:#cbd5e1}
 .report-actions-secondary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
 .report-actions-secondary .btn{font-size:14px;padding:10px}
 body .report-photo-row img{max-width:100%;max-height:280px;object-fit:contain}
+.photo-clickable{cursor:zoom-in}
+.sem-foto{width:100%;max-width:230px;min-height:172px;aspect-ratio:auto;border:2px dashed var(--border);border-radius:10px;display:flex;align-items:center;justify-content:center;background:var(--surface2);color:var(--muted);font-weight:700;font-size:16px;letter-spacing:.3px;min-height:170px;margin:0 auto}
+.sem-foto .sem-foto-ico{display:block;font-size:36px;opacity:.55;margin-bottom:8px}
+.sem-foto .sem-foto-texto{font-size:13px;color:var(--muted);font-weight:600}
+.lightbox{position:fixed;inset:0;z-index:400;background:rgba(2,6,23,.92);display:flex;align-items:center;justify-content:center;padding:24px;animation:lb-in .18s ease-out}
+.lightbox-inner{position:relative;display:flex;align-items:center;justify-content:center;max-width:96vw;max-height:92vh}
+.lightbox-inner img{max-width:96vw;max-height:90vh;border-radius:10px;object-fit:contain;box-shadow:0 24px 60px rgba(0,0,0,.55);background:#fff}
+.lightbox-close{position:absolute;top:-56px;right:0;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.28);font-size:20px;line-height:1;cursor:pointer}
+.lightbox-close:hover{background:rgba(255,255,255,.22)}
+@keyframes lb-in{from{opacity:0}to{opacity:1}}
+@media print{
+  .sem-foto{width:70mm;height:58mm;min-height:0;max-width:100%}
+  .sem-foto .sem-foto-ico{font-size:38px}
+}
 .report-assinatura{text-align:center}
 .report-assinatura img{display:block;max-width:320px;max-height:150px;object-fit:contain;margin:0 auto}
 .report-score-card{display:flex;align-items:center;gap:18px;flex-wrap:wrap;border:1px solid var(--border);border-radius:12px;padding:14px 18px;margin-bottom:14px;background:var(--surface2)}
@@ -1903,7 +1917,7 @@ function toggleMenu(){
   const aberto = sidebar.classList.toggle("open");
   document.getElementById("sidebarBackdrop").classList.toggle("show",aberto);
 }
-document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ fecharMenu(); fecharMenuFoto(); } });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ fecharMenu(); fecharMenuFoto(); closeLightbox(); } });
 window.addEventListener("resize",()=>{ if(window.innerWidth>800) fecharMenu(); });
 function setTitle(title){
   document.getElementById("pageTitle").textContent = title;
@@ -2908,8 +2922,8 @@ function abrirRelatorio(id){
                 <div class="report-image">
                   ${
                     bloco.foto
-                    ? `<img src="${bloco.foto}" alt="Foto">`
-                    : `<div class="muted">Sem foto</div>`
+                    ? `<img class="photo-clickable" src="${bloco.foto}" alt="Foto" onclick="abrirFotoAmpliada(this.src)">`
+                    : `<div class="sem-foto"><div class="sem-foto-ico">📷</div><div class="sem-foto-texto">Sem foto</div></div>`
                   }
                 </div>
                 <div>
@@ -3075,6 +3089,25 @@ function dimensionarImagensLaudo(){
     if (img.complete && img.naturalWidth) apply();
     else img.addEventListener("load", apply, { once: true });
   });
+}
+/* LIGHTBOX DA FOTO */
+function abrirFotoAmpliada(src){
+  closeLightbox();
+  const lb = document.createElement("div");
+  lb.className = "lightbox";
+  lb.id = "lightboxFoto";
+  lb.innerHTML = `<div class="lightbox-inner">
+    <img src="${src}" alt="Foto ampliada">
+    <button class="lightbox-close" type="button" onclick="closeLightbox()" aria-label="Fechar">✕</button>
+  </div>`;
+  lb.addEventListener("click", (e) => {
+    if (e.target === lb || e.target.closest(".lightbox-inner > img")) closeLightbox();
+  });
+  document.body.appendChild(lb);
+}
+function closeLightbox(){
+  const lb = document.getElementById("lightboxFoto");
+  if (lb) lb.remove();
 }
 function usaImpressaoNativa(){
   // Android (Chrome, APK/TWA e WebView) ignora window.print(); nesses casos o PDF é gerado direto no app.
