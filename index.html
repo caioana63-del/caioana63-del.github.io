@@ -1581,7 +1581,10 @@ ${rotuloAcesso()} · ${ehGestor()?"acesso à equipe":"vistorias próprias"}${aut
     applySettings();
     navigate("painel");
     laudoSeInserido = laudoDaUrl();
-    if (laudoSeInserido) setTimeout(() => abrirLaudoDoQr(laudoSeInserido), 50);
+    if (laudoSeInserido) setTimeout(() => {
+      if (pdfQrId && laudoSeInserido === pdfQrId) abrirPdfDaUrl(laudoSeInserido);
+      else abrirLaudoDoQr(laudoSeInserido);
+    }, 50);
     definirStatusSync(syncMeta.conflict?"Conflito: confira Configurações":syncMeta.pending?"Alterações pendentes":"Dados sincronizados",syncMeta.conflict?"error":syncMeta.pending?"pending":"");
     if(syncMeta.pending && !syncMeta.conflict) agendarSincronizacao();
   }catch(error){
@@ -1712,7 +1715,7 @@ function scoreCardTelaHTML(auditoria){
     </div>
     <div class="report-score-qr">
       <img id="qrCodeLaudo" alt="QR Code de validação" src="${auditoria.qrDataUrl || "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="}" style="display:block;width:84px;height:84px;object-fit:contain;margin:0 auto">
-      <small>Escaneie p/ abrir o laudo</small>
+      <small>Escaneie p/ abrir o PDF</small>
     </div>
   </div>`;
 }
@@ -2960,8 +2963,8 @@ function textoScoreLaudo(score){
 const QR_URL = "https://cdn.jsdelivr.net/npm/qrcode@1/build/qrcode.min.js";
 async function qrDoAuditoria(auditoria){
   if (auditoria.qrDataUrl) return auditoria.qrDataUrl;
-  // QR aponta para o app: ao escanear, abre direto o laudo (?laudo=<id>)
-  const url = new URL(location.pathname || "/", location.origin).toString() + "?laudo=" + encodeURIComponent(auditoria.id);
+  // QR aponta para o PDF direto do laudo (?pdf=<id>)
+  const url = new URL(location.pathname || "/", location.origin).toString() + "?pdf=" + encodeURIComponent(auditoria.id);
   try {
     await carregarBiblioteca(QR_URL);
     const dataUrl = await window.QRCode.toDataURL(url, { width: 300, margin: 1, errorCorrectionLevel: "M", color: { dark: "#0f172a", light: "#ffffff" } });
@@ -2972,12 +2975,40 @@ async function qrDoAuditoria(auditoria){
   }
 }
 let laudoSeInserido = "";
+let pdfQrId = "";
 function laudoDaUrl(){
   const params = new URLSearchParams(location.search);
+  const idPdf = params.get("pdf");
   const id = params.get("laudo");
-  if (!id) return null;
-  history.replaceState(null, "", location.pathname);
-  return id;
+  if (idPdf) {
+    pdfQrId = idPdf;
+    history.replaceState(null, "", location.pathname);
+    return idPdf;
+  }
+  if (id) {
+    history.replaceState(null, "", location.pathname);
+    return id;
+  }
+  return null;
+}
+async function abrirPdfDaUrl(id){
+  if (!id || !authState.ready) return;
+  const auditoria = db.auditorias.find(a => a.id === id);
+  if (!auditoria) {
+    navigate("auditorias");
+    alert("Laudo não encontrado nesta conta. Se ele foi criado em outra conta, entre com a mesma conta antes de escanear o QR.");
+    return;
+  }
+  try {
+    definirStatusSync("Gerando PDF do laudo...");
+    const pdf = await gerarPDFDoRelatorio(auditoria);
+    const nome = nomeArquivoPDF(auditoria);
+    baixarArquivo(nome, new File([pdf], nome, { type: "application/pdf" }));
+    definirStatusSync("PDF aberto");
+  } catch (e) {
+    definirStatusSync("PDF não gerado", "error");
+  }
+  abrirRelatorio(id);
 }
 async function abrirLaudoDoQr(id){
   if (!id || !authState.ready) return;
@@ -3134,8 +3165,21 @@ function htmlLaudoParaPDF(auditoria){
           </div>
         </div>`).join("")}
     </div>`).join("");
+  const scorePDF = calcularScoreLaudo(auditoria);
+  const qrImg = auditoria.qrDataUrl ? `<img src="${auditoria.qrDataUrl}" alt="" style="display:block;width:30mm;height:30mm;object-fit:contain;border:1px solid #cbd5e1;padding:2mm;background:#fff;margin:0 auto">` : "";
   return `
     ${cabecalhoLaudoPDF()}
+    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;border:1px solid #cbd5e1;padding:10px;margin-bottom:10px;page-break-inside:avoid;break-inside:avoid;background:#f8fafc">
+      <div style="display:flex;flex-direction:column;gap:4px">
+        <div style="font-size:10px;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:.6px">Avaliação da vistoria</div>
+        <div style="font-size:22px;font-weight:800;color:${scorePDF.score === null ? "#64748b" : (scorePDF.score >= 85 ? "#166534" : (scorePDF.score >= 65 ? "#92400e" : "#991b1b"))}">${scorePDF.score === null ? "—" : scorePDF.score + "/100"}</div>
+        <div style="font-size:11px;color:#475569">✅ ${scorePDF.conforme} · ❌ ${scorePDF.naoConforme} · ⚪ ${scorePDF.na} · ${scorePDF.avaliados} avaliado(s)</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px">
+        ${qrImg}
+        <div style="font-size:9px;color:#64748b;text-align:center">Escaneie p/ abrir o PDF</div>
+      </div>
+    </div>
     ${bloco("",`
       <div style="font-size:15px;font-weight:800;margin-bottom:6px">${esc(auditoria.tipo)}</div>
       <div><b>Local / Setor:</b> ${esc(auditoria.local)}</div>
@@ -3149,16 +3193,9 @@ function htmlLaudoParaPDF(auditoria){
         ${campo("Nome",auditoria.nomeFuncionario)}
         ${campo("Cargo / Função",cargoExibicao(auditoria.cargoFuncionario))}
         ${campo("Matrícula",auditoria.matricula)}
-        ${campo("Como Estou (Bem-estar)",humor ? humor.n+"/10 ("+humor.texto+")" : auditoria.humor+"/10")}
       </div>`)}
     ${paginas}
-    ${auditoria.assinatura ? `
-    <div style="border:1px solid #cbd5e1;padding:10px;margin-bottom:10px;page-break-inside:avoid;break-inside:avoid;text-align:center">
-      <div style="font-weight:800;font-size:13px;margin-bottom:8px">Assinatura</div>
-      <img src="${auditoria.assinatura.dataUrl}" alt="Assinatura" style="display:block;width:110mm;max-width:100%;height:32mm;object-fit:contain;margin:0 auto;border:1px dashed #cbd5e1;background:#fff;border-radius:4px">
-      <div style="margin-top:8px;font-size:12px"><b>${esc(auditoria.assinatura.nome)}</b></div>
-      <div style="font-size:10px;color:#64748b;margin-top:2px">${auditoria.assinatura.quem === "cliente" ? "Cliente" : "Vistoriador"} · ${esc(dataHora(auditoria.assinatura.assinadoEm))}</div>
-    </div>` : ""}`;
+    ${assinaturaPDFHTML(auditoria.assinatura)}`;
 }
 function cabecalhoCorrecaoPDF(){
   const nomeEmpresa=authState.empresa && authState.empresa.nome ? authState.empresa.nome : "";
@@ -3172,7 +3209,27 @@ function cabecalhoCorrecaoPDF(){
     </div>
     <div style="font-size:10px;color:#64748b;text-align:right">${esc(authState.empresa && authState.empresa.codigo ? "Código "+authState.empresa.codigo : "Registro de correção")}</div>
   </div>`;
-}function htmlCorrecoesParaPDF(correcoes){
+}function assinaturaPDFHTML(assinatura){
+  if (!assinatura) return "";
+  const sig = assinatura;
+  const av = sig.vistoriador || (sig.quem ? { quem: sig.quem, nome: sig.nome, dataUrl: sig.dataUrl, assinadoEm: sig.assinadoEm } : null);
+  const extra = sig.extra || null;
+  const render = (s, rotulo) => {
+    if (!s || !s.dataUrl) return "";
+    const titulo = rotulo || (s.quem === "cliente" ? "Cliente" : "Vistoriador");
+    return `<div style="border:1px solid #cbd5e1;padding:10px;margin-bottom:10px;page-break-inside:avoid;break-inside:avoid;text-align:center">
+      <div style="font-weight:800;font-size:13px;margin-bottom:8px">✍️ Assinatura</div>
+      <img src="${s.dataUrl}" alt="Assinatura" style="display:block;width:100mm;max-width:100%;height:30mm;object-fit:contain;margin:0 auto;border:1px dashed #cbd5e1;background:#fff;border-radius:4px">
+      <div style="margin-top:6px;font-size:12px"><b>${esc(s.nome)}</b></div>
+      <div style="font-size:10px;color:#64748b;margin-top:2px">${esc(titulo)} · ${esc(dataHora(s.assinadoEm))}</div>
+    </div>`;
+  };
+  let out = "";
+  if (av) out += render(av, av.quem === "cliente" ? "Cliente" : "Vistoriador");
+  if (extra) out += render(extra, "Assinatura adicional");
+  return out;
+}
+function htmlCorrecoesParaPDF(correcoes){
   const linha=(rotulo,valor)=>`<div style="flex:1 1 45%;min-width:120px"><div style="font-size:9px;color:#64748b">${rotulo}</div><div style="font-weight:700">${esc(valor)}</div></div>`;
   return `
     ${cabecalhoCorrecaoPDF()}
