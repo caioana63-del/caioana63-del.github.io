@@ -683,13 +683,20 @@ body.dark .pill-num.na{background:#334155;color:#cbd5e1}
   .report-record-heading{break-after:avoid-page;page-break-after:avoid}
   .report-photo-row{display:flex!important;align-items:flex-start;gap:5mm;break-inside:avoid!important;page-break-inside:avoid!important;margin-top:3mm}
   .report-image{width:55mm;flex:0 0 55mm;break-inside:avoid!important;page-break-inside:avoid!important}
-  .report-photo-row img{display:block;width:55mm;height:46mm;max-width:100%;object-fit:contain;border-radius:0;break-inside:avoid!important;page-break-inside:avoid!important}
+  .report-photo-row img{display:block!important;width:55mm!important;height:46mm!important;max-width:100%!important;object-fit:contain!important;border-radius:0!important;break-inside:avoid!important;page-break-inside:avoid!important}
   .report-photo-row>div:last-child{flex:1;min-width:0}
   .report-meta,.signature{break-inside:avoid!important;page-break-inside:avoid!important}
   .report-document .badge,.report-document .report-status{border:1px solid #94a3b8;background:#f1f5f9!important;color:#111!important}
   .correction-entry{break-inside:avoid!important;page-break-inside:avoid!important}
   body{background:#fff!important;color:#000!important;font-size:10pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+/* CADASTRO COM PREFIXO DE CÓDIGO */
+.auth-codigo{display:flex;align-items:stretch;border:1px solid var(--border);border-radius:8px;background:var(--surface);overflow:hidden}
+.auth-codigo:focus-within{outline:2px solid #60a5fa;border-color:var(--primary)}
+.auth-codigo-prefix{display:flex;align-items:center;padding:10px 12px;background:var(--surface2);color:var(--muted);font-weight:800;border-right:1px solid var(--border);white-space:nowrap}
+.auth-codigo input{border:0;border-radius:0;background:transparent;min-width:0}
+.auth-codigo input:focus{outline:none}
+
 /* ASSINATURA DA VISTORIA */
 .signature-section{margin-top:20px;border:1px dashed var(--border);border-radius:12px;padding:16px;background:var(--surface2)}
 .signature-section h3{margin:0 0 4px}
@@ -698,6 +705,17 @@ body.dark .pill-num.na{background:#334155;color:#cbd5e1}
 .signature-who input[type="radio"]{width:auto}
 #assinaturaClienteNome{margin-top:8px;max-width:340px}
 #assinaturaCanvas{width:100%;height:200px;background:#fff;border:1px solid var(--border);border-radius:8px;touch-action:none;cursor:crosshair;display:block}
+.report-badge{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:99px;background:#dcfce7;color:#166534;font-size:13px;font-weight:700;margin:0}
+.report-voltar{position:absolute;left:12px;top:12px}
+.report-header-wrap{position:relative;text-align:center}
+.voltar-arrow{width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.32);color:#fff;font-size:18px;font-weight:700;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.voltar-arrow:hover{background:rgba(255,255,255,.28)}
+.report-actions .btn.primary{width:100%;font-size:17px;padding:15px;border-radius:11px}
+.report-actions .btn.primary.green{background:var(--success)}
+.report-actions .btn.primary{width:100%;font-size:17px;padding:15px;border-radius:11px}
+.report-actions-secondary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
+.report-actions-secondary .btn{font-size:14px;padding:10px}
+body .report-photo-row img{max-width:100%;max-height:280px;object-fit:contain}
 .report-assinatura{text-align:center}
 .report-assinatura img{display:block;max-width:320px;max-height:150px;object-fit:contain;margin:0 auto}
 .report-score-card{display:flex;align-items:center;gap:18px;flex-wrap:wrap;border:1px solid var(--border);border-radius:12px;padding:14px 18px;margin-bottom:14px;background:var(--surface2)}
@@ -825,8 +843,11 @@ body.dark .plano-aviso{background:#1e293b;color:#fde68a}
       </div>
       <div class="form-group" id="signupCodigoGroup">
         <label for="signupCodigo">Código da empresa</label>
-        <input id="signupCodigo" type="text" autocomplete="off" autocapitalize="characters" maxlength="12" placeholder="Ex: AUD-7XK2M9" required>
-        <p class="muted" style="margin-top:6px">Peça o código ao gerente da sua empresa.</p>
+        <div class="auth-codigo">
+          <span class="auth-codigo-prefix">AUD-</span>
+          <input id="signupCodigo" type="text" autocomplete="off" autocapitalize="characters" maxlength="10" placeholder="Ex: 5D75PS" required>
+        </div>
+        <p class="muted" style="margin-top:6px">Peça ao gerente da sua empresa.</p>
       </div>
       <button class="btn full" id="signupSubmit" type="submit"><span id="signupBtnText">Criar minha conta</span></button>
       <button class="btn secondary full" type="button" onclick="mostrarCadastro(false)">Já tenho conta</button>
@@ -917,7 +938,6 @@ body.dark .plano-aviso{background:#1e293b;color:#fde68a}
 <!-- INPUT DA CÂMERA: capture força a abertura da câmera no Android -->
 <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden">
 <!-- Seleciona o PDF salvo para enviar pelo compartilhamento nativo do aparelho -->
-<input type="file" id="pdfShareInput" accept="application/pdf,.pdf" class="hidden" onchange="compartilharArquivoPDF(this)">
 <!-- Logo da empresa: aparece no topo do laudo. Só o gerente envia. -->
 <input type="file" id="logoInput" accept="image/png,image/jpeg,image/webp" class="hidden" onchange="processarLogoEmpresa(this)">
 <script>
@@ -1017,8 +1037,6 @@ let dadosAuditoria = null;
 let paginaAtual = 0;
 let fotoDestino = null;
 let currentView = "painel";
-let pdfShareId = null;
-let pdfShareFile = null;
 let correcoesAbertas = [];
 const appContent = document.getElementById("appContent");
 function saveDB(silencioso = false){
@@ -1283,7 +1301,8 @@ async function registrarConta(event){
   const matricula=document.getElementById("signupMatricula").value.trim();
   const senha=document.getElementById("signupPassword").value;
   const confirmar=document.getElementById("signupConfirm").value;
-  const codigo=document.getElementById("signupCodigo").value.trim().toUpperCase();
+  const valorCodigo = document.getElementById("signupCodigo").value.trim().toUpperCase().replace(/^AUD-+/, "");
+  const codigo = valorCodigo ? "AUD-" + valorCodigo : "";
   if(senha!==confirmar){mensagemAuth("As duas senhas precisam ser iguais.",true);return;}
   if(!emailInterno(matricula)){mensagemAuth("A matrícula deve ter letras ou números (ex: 01234-ABCD).",true);return;}
   if(!signupModoEmpresa && !codigo){mensagemAuth("Digite o código da empresa fornecido pelo gerente.",true);return;}
@@ -1345,8 +1364,7 @@ function bloquearConta(){
   db=clonar(defaultDB);
   dadosAuditoria=null;
   fotoDestino=null;
-  pdfShareFile=null;
-  pdfShareId=null;
+
   syncMeta={revision:0,exists:false,pending:false,conflict:false};
   relatorioExterno=null;
   managerRows=[];
@@ -1362,7 +1380,6 @@ function bloquearConta(){
   fecharMenuFoto();
   document.getElementById("photoInput").value="";
   document.getElementById("cameraInput").value="";
-  document.getElementById("pdfShareInput").value="";
   document.getElementById("appContent").innerHTML="";
   document.getElementById("sessionInfo").textContent="";
   document.getElementById("managerMenu").classList.add("hidden");
@@ -2849,20 +2866,12 @@ function abrirRelatorio(id){
   setTitle("📄 Laudo da Vistoria");
   const humor = humores.find(h=>h.n===auditoria.humor);
   const botoesCompartilhar = auditoria.pdfSalvoEm ? `
-    <div class="report-share no-print">
-      <p class="muted">PDF marcado como salvo em ${esc(dataHora(auditoria.pdfSalvoEm))}. Agora você pode enviá-lo pelo menu de compartilhamento do aparelho.</p>
-      <div class="actions">
-        <button class="btn" onclick="selecionarPDFParaCompartilhar('${auditoria.id}')">📎 Escolher PDF e compartilhar</button>
-        <button class="btn secondary" onclick="compartilharWhatsApp('${auditoria.id}')">📱 WhatsApp (resumo)</button>
-        <button class="btn secondary" onclick="compartilharEmail('${auditoria.id}')">✉️ E-mail (resumo)</button>
-      </div>
-      <div id="pdfShareReady" style="margin-top:10px"></div>
-      <p class="muted" id="pdfCloudStatus" style="margin-top:8px">${auditoria.pdfStoragePath?"Cópia do PDF salva na nuvem.":"Ao compartilhar o arquivo PDF, o Android ou iPhone mostra os aplicativos compatíveis instalados, como WhatsApp, e-mail e leitores de PDF."}</p>
-    </div>` : "";
+    <p class="report-badge no-print" id="pdfCloudStatus">✓ Salvo na nuvem às ${esc(dataHora(auditoria.pdfSalvoEm))}</p>` : "";
   appContent.innerHTML = `
-    <div class="header no-print">
+    <div class="header no-print report-header-wrap">
+      <button class="voltar-arrow" onclick="voltarDoRelatorio()" aria-label="Voltar" title="Voltar">←</button>
       <h1>📄 Laudo da Vistoria</h1>
-      <p>${relatorioExterno?"Consulta gerencial. Os dados originais do funcionário não serão alterados.":"Confira o documento antes de salvar em PDF"}</p>
+      <p>${relatorioExterno?"Consulta gerencial. Os dados originais do funcionário não serão alterados.":"Confira o documento antes de compartilhar"}</p>
     </div>
     <div class="content report-document">
       ${cabecalhoLaudoHTML()}
@@ -2924,15 +2933,17 @@ function abrirRelatorio(id){
         </div>
       ` : ""}
       <div class="report-actions no-print">
-        <button class="btn green" onclick="salvarPDFLaudo('${auditoria.id}')">💾 Salvar PDF</button>
-        ${usaImpressaoNativa()?`<button class="btn secondary" onclick="salvarPDFLaudo('${auditoria.id}',true)">📄 Gerar PDF direto</button>`:""}
-        ${auditoria.pdfStoragePath?`<button class="btn secondary" onclick="abrirPDFDaNuvem('${esc(auditoria.id)}')">Abrir PDF da nuvem</button>`:""}
-        <button class="btn secondary" onclick="voltarDoRelatorio()">← Voltar</button>
+        <button class="btn primary green full" onclick="compartilharPDFLaudo('${auditoria.id}')">📤 Compartilhar PDF</button>
+        <div class="report-actions-secondary">
+          <button class="btn secondary full" onclick="salvarPDFLaudo('${auditoria.id}')">⬇️ Baixar PDF</button>
+          ${auditoria.pdfStoragePath?`<button class="btn secondary full" onclick="abrirPDFDaNuvem('${esc(auditoria.id)}')">☁️ Abrir PDF salvo</button>`:""}
+        </div>
       </div>
       ${botoesCompartilhar}
     </div>
   `;
   mostrarQRDoLaudo(auditoria);
+  dimensionarImagensLaudo();
 }
 function calcularScoreLaudo(auditoria){
   let conforme = 0, naoConforme = 0, na = 0, semSituacao = 0;
@@ -3050,6 +3061,26 @@ function instalarRodapePaginacao(codigo){
     }
   }`;
 }
+function dimensionarImagensLaudo(){
+  document.querySelectorAll(".report-photo-row img").forEach(img => {
+    const apply = () => {
+      if (!img.naturalWidth || !img.naturalHeight) return;
+      const ar = img.naturalWidth / img.naturalHeight;
+      const maxH = 300;
+      const maxW = 600;
+      let h = Math.min(maxH, img.naturalHeight);
+      let w = Math.round(h * ar);
+      if (w > maxW) { w = maxW; h = Math.round(w / ar); }
+      img.style.width = w + "px";
+      img.style.height = "auto";
+      img.style.maxWidth = "100%";
+      img.style.display = "block";
+      img.style.margin = "0 auto";
+    };
+    if (img.complete && img.naturalWidth) apply();
+    else img.addEventListener("load", apply, { once: true });
+  });
+}
 function usaImpressaoNativa(){
   // Android (Chrome, APK/TWA e WebView) ignora window.print(); nesses casos o PDF é gerado direto no app.
   return !infoDispositivo().android;
@@ -3064,6 +3095,42 @@ function marcarPDFSalvo(id){
   if(!atual) return;
   atual.pdfSalvoEm = new Date().toISOString();
   if(!relatorioExterno) saveDB();
+}
+async function compartilharPDFLaudo(id){
+  const auditoria = obterAuditoriaRelatorio(id);
+  if(!auditoria) return;
+  const epoch=authState.epoch;
+  const botoes=document.querySelectorAll(".report-actions button");
+  botoes.forEach(b=>b.disabled=true);
+  definirStatusSync("Gerando PDF do laudo...");
+  try{
+    await qrDoAuditoria(auditoria).catch(()=>"");
+    const pdf=await gerarPDFDoRelatorio(auditoria);
+    if(epoch!==authState.epoch) return;
+    const nome=nomeArquivoPDF(auditoria);
+    const arquivo=new File([pdf],nome,{type:"application/pdf"});
+    marcarPDFSalvo(id);
+    if(!relatorioExterno) window.enviarPDFParaSupabase(auditoria,arquivo);
+    if(navigator.share && navigator.canShare && navigator.canShare({files:[arquivo]})){
+      try{
+        await navigator.share({files:[arquivo],title:"Laudo de Vistoria - "+auditoria.tipo,text:"Laudo Auditor Pró - "+auditoria.local});
+      }catch(error){
+        if(error.name !== "AbortError") baixarArquivo(nome, arquivo);
+      }
+    } else {
+      // Desktop sem compartilhar de arquivos: cai para download
+      baixarArquivo(nome, arquivo);
+    }
+    if(epoch!==authState.epoch) return;
+    abrirRelatorio(id);
+  }catch(error){
+    if(epoch===authState.epoch){
+      definirStatusSync("PDF não gerado.","error");
+      alert("Não foi possível gerar o PDF. Confira a internet (a biblioteca de PDF é carregada online) e tente novamente.");
+    }
+  }finally{
+    botoes.forEach(b=>b.disabled=false);
+  }
 }
 async function salvarPDFLaudo(id,forcarGeracao=false){
   const auditoria = obterAuditoriaRelatorio(id);
@@ -3096,8 +3163,6 @@ async function salvarPDFLaudo(id,forcarGeracao=false){
     if(epoch!==authState.epoch) return;
     const nome=nomeArquivoPDF(auditoria);
     const arquivo=new File([pdf],nome,{type:"application/pdf"});
-    pdfShareId=id;
-    pdfShareFile=arquivo;
     marcarPDFSalvo(id);
     let compartilhado=false;
     if(navigator.share && navigator.canShare && navigator.canShare({files:[arquivo]})){
@@ -3105,7 +3170,6 @@ async function salvarPDFLaudo(id,forcarGeracao=false){
         await navigator.share({files:[arquivo],title:"Laudo de Vistoria - "+auditoria.tipo,text:"Laudo Auditor Pró - "+auditoria.local});
         compartilhado=true;
       }catch(error){
-        // Cancelou a janela de compartilhar: o PDF continua disponível nos botões da tela.
         compartilhado=error.name==="AbortError";
       }
     }
@@ -3113,16 +3177,6 @@ async function salvarPDFLaudo(id,forcarGeracao=false){
     if(!relatorioExterno) window.enviarPDFParaSupabase(auditoria,arquivo);
     if(epoch!==authState.epoch) return;
     abrirRelatorio(id);
-    const area=document.getElementById("pdfShareReady");
-    if(area){
-      pdfShareId=id;
-      pdfShareFile=arquivo;
-      area.innerHTML=`<p class="muted">PDF gerado: <b>${esc(nome)}</b></p>
-        <div class="actions">
-          <button class="btn" onclick="abrirCompartilhamentoPDF()">📤 Enviar para WhatsApp, e-mail ou outro app</button>
-          <button class="btn secondary" onclick="baixarPDFGerado()">⬇️ Salvar no aparelho</button>
-        </div>`;
-    }
   }catch(error){
     if(epoch===authState.epoch){
       definirStatusSync("PDF não gerado.","error");
@@ -3131,10 +3185,6 @@ async function salvarPDFLaudo(id,forcarGeracao=false){
   }finally{
     botoes.forEach(b=>b.disabled=false);
   }
-}
-function baixarPDFGerado(){
-  if(!pdfShareFile) return;
-  baixarArquivo(pdfShareFile.name,pdfShareFile);
 }
 function coresStatusLaudo(status){
   if(status==="Conforme") return "background:#dcfce7;color:#166534;border-color:#86efac;";
@@ -3286,108 +3336,6 @@ async function gerarPDFDoRelatorio(auditoriaOuCorrecoes){
   const auditoria=auditoriaOuCorrecoes || (relatorioExterno ? relatorioExterno.auditoria : null);
   if(!auditoria) throw new Error("Abra o laudo antes de gerar o PDF.");
   return gerarPDFDeHTML(htmlLaudoParaPDF(auditoria));
-}
-function selecionarPDFParaCompartilhar(id){
-  const auditoria = obterAuditoriaRelatorio(id);
-  if(!auditoria || !auditoria.pdfSalvoEm){
-    alert("Salve o laudo em PDF antes de compartilhar.");
-    return;
-  }
-  pdfShareId = id;
-  pdfShareFile = null;
-  const area = document.getElementById("pdfShareReady");
-  if(area) area.innerHTML = "";
-  const input = document.getElementById("pdfShareInput");
-  input.value = "";
-  input.click();
-}
-async function compartilharArquivoPDF(input){
-  const file = input.files && input.files[0];
-  input.value = "";
-  pdfShareFile = null;
-  const area = document.getElementById("pdfShareReady");
-  if(area) area.innerHTML = "";
-  if(!file || !pdfShareId) return;
-  const auditoria = obterAuditoriaRelatorio(pdfShareId);
-  if(!auditoria || !auditoria.pdfSalvoEm) return;
-  if(file.type!=="application/pdf" && !/\.pdf$/i.test(file.name)){
-    alert("Selecione o arquivo PDF salvo para este laudo.");
-    return;
-  }
-  if(!navigator.share || (navigator.canShare && !navigator.canShare({files:[file]}))){
-    alert("Este navegador não compartilha arquivos diretamente. Abra o PDF em Downloads/Arquivos e use o botão Compartilhar do próprio aparelho.");
-    return;
-  }
-  pdfShareFile = file;
-  if(area){
-    area.innerHTML = `
-      <p class="muted">PDF selecionado: <b>${esc(file.name)}</b></p>
-      <button class="btn" onclick="abrirCompartilhamentoPDF()">📤 Abrir aplicativos para compartilhar</button>
-    `;
-  }
-}
-async function abrirCompartilhamentoPDF(){
-  const file = pdfShareFile;
-  const auditoria = obterAuditoriaRelatorio(pdfShareId);
-  if(!file || !auditoria || !auditoria.pdfSalvoEm) return;
-  if(!navigator.share || (navigator.canShare && !navigator.canShare({files:[file]}))){
-    alert("Este navegador não compartilha arquivos diretamente. Abra o PDF em Downloads/Arquivos e use o botão Compartilhar do próprio aparelho.");
-    return;
-  }
-  try{
-    await navigator.share({
-      files:[file],
-      title:"Laudo de Vistoria - "+auditoria.tipo,
-      text:"Laudo Auditor Pró - "+auditoria.local
-    });
-    pdfShareFile = null;
-    pdfShareId = null;
-    const area = document.getElementById("pdfShareReady");
-    if(area) area.innerHTML = `<p class="muted">Compartilhamento finalizado.</p>`;
-  }catch(error){
-    if(error.name!=="AbortError") alert("Não foi possível abrir o compartilhamento neste aparelho.");
-  }
-}
-function compartilharWhatsApp(id){
-  const a = obterAuditoriaRelatorio(id);
-  if(!a || !a.pdfSalvoEm){
-    alert("Salve o laudo em PDF antes de compartilhar.");
-    return;
-  }
-  const humor = humores.find(h=>h.n===a.humor);
-  const texto =
-    "📋 *LAUDO DE VISTORIA - AUDITOR PRÓ*\n"+
-    "🔹 *Tipo:* "+a.tipo+"\n"+
-    "📍 *Local:* "+a.local+"\n"+
-    "👤 *Colaborador:* "+a.nomeFuncionario+"\n"+
-    "🏷️ *Cargo:* "+cargoExibicao(a.cargoFuncionario)+"\n"+
-    "🆔 *Matrícula:* "+a.matricula+"\n"+
-    "😊 *Como estou:* "+(humor ? humor.n+"/10 ("+humor.texto+")" : a.humor+"/10")+"\n"+
-    "📅 *Data/Hora:* "+dataHora(a.finalizadoEm)+"\n"+
-    "📷 *Total de fotos:* "+a.totalFotos+"\n\n"+
-    "O PDF foi salvo no aparelho. Anexe o arquivo a esta conversa.";
-  window.open("https://wa.me/?text="+encodeURIComponent(texto),"_blank");
-}
-function compartilharEmail(id){
-  const a = obterAuditoriaRelatorio(id);
-  if(!a || !a.pdfSalvoEm){
-    alert("Salve o laudo em PDF antes de compartilhar.");
-    return;
-  }
-  const humor = humores.find(h=>h.n===a.humor);
-  const corpo =
-    "LAUDO DE VISTORIA - AUDITOR PRÓ\n\n"+
-    "Tipo: "+a.tipo+"\n"+
-    "Local: "+a.local+"\n"+
-    "Colaborador: "+a.nomeFuncionario+"\n"+
-    "Cargo: "+cargoExibicao(a.cargoFuncionario)+"\n"+
-    "Matrícula: "+a.matricula+"\n"+
-    "Como estou: "+(humor ? humor.n+"/10 ("+humor.texto+")" : a.humor+"/10")+"\n"+
-    "Data/Hora: "+dataHora(a.finalizadoEm)+"\n\n"+
-    "O PDF foi salvo no aparelho. Anexe o arquivo a este e-mail.";
-  location.href =
-    "mailto:?subject="+encodeURIComponent("Laudo de Vistoria - "+a.tipo)+
-    "&body="+encodeURIComponent(corpo);
 }
 /* =========================================================
    AGENDA, AÇÕES CORRETIVAS, CHECKLISTS, LOCAIS E RELATÓRIOS
@@ -5408,13 +5356,13 @@ window.enviarPDFParaSupabase=async function(auditoria,arquivo){
     definirStatusSync("PDF salvo na nuvem.");
     if(currentView==="relatorio"){
       const btn=document.getElementById("pdfCloudStatus");
-      if(btn) btn.textContent="Cópia do PDF salva na nuvem.";
+      if(btn) btn.textContent="✓ Salvo na nuvem às "+esc(dataHora(atual && atual.pdfEnviadoEm ? atual.pdfEnviadoEm : new Date()));
     }
   }catch(error){
     if(epoch===authState.epoch){
       definirStatusSync("PDF pendente de envio à nuvem.","error");
       const aviso=document.getElementById("pdfCloudStatus");
-      if(aviso) aviso.textContent="O PDF foi salvo no aparelho, mas o envio à nuvem falhou. Toque em Salvar PDF novamente com internet para reenviar.";
+      if(aviso) aviso.textContent="PDF salvo no aparelho, envio à nuvem falhou. Toque em Compartilhar PDF novamente com internet.";
     }
   }
 };
