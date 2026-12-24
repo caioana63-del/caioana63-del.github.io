@@ -480,21 +480,21 @@ input:focus,textarea:focus,select:focus{
 /* RELATÓRIO */
 .report-photo-row{
   display:grid;
-  gap:12px;
-  margin-top:12px;
-  grid-template-columns:minmax(200px,230px) 1fr;
+  gap:16px;
+  margin-top:14px;
+  grid-template-columns:minmax(220px,300px) 1fr;
 }
 .report-photo-row img{
-  width:230px;
-  height:172px;
+  max-width:100%;
+  max-height:320px;
   object-fit:contain;
   border-radius:8px;
   background:var(--surface2);
   border:1px solid var(--border);
 }
 @media(max-width:800px){
-  .report-photo-row{grid-template-columns:160px 1fr;gap:10px}
-  .report-photo-row img{width:160px;height:140px}
+  .report-photo-row{grid-template-columns:1fr;gap:12px;text-align:center}
+  .report-photo-row img{margin:0 auto!important}
 }
 .report-print-title{display:none}
 .report-record{border-top:1px solid var(--border);padding-top:12px;margin-top:12px}
@@ -682,8 +682,8 @@ body.dark .pill-num.na{background:#334155;color:#cbd5e1}
   .report-record{break-inside:avoid!important;page-break-inside:avoid!important;padding:4mm 0 1mm;margin:0}
   .report-record-heading{break-after:avoid-page;page-break-after:avoid}
   .report-photo-row{display:flex!important;align-items:flex-start;gap:5mm;break-inside:avoid!important;page-break-inside:avoid!important;margin-top:3mm}
-  .report-image{width:55mm;flex:0 0 55mm;break-inside:avoid!important;page-break-inside:avoid!important}
-  .report-photo-row img{display:block!important;width:55mm!important;height:46mm!important;max-width:100%!important;object-fit:contain!important;border-radius:0!important;break-inside:avoid!important;page-break-inside:avoid!important}
+  .report-image{flex:0 0 70mm;break-inside:avoid!important;page-break-inside:avoid!important}
+  .report-photo-row img{display:block!important;width:70mm!important;height:58mm!important;max-width:100%!important;object-fit:contain!important;border-radius:0!important;break-inside:avoid!important;page-break-inside:avoid!important}
   .report-photo-row>div:last-child{flex:1;min-width:0}
   .report-meta,.signature{break-inside:avoid!important;page-break-inside:avoid!important}
   .report-document .badge,.report-document .report-status{border:1px solid #94a3b8;background:#f1f5f9!important;color:#111!important}
@@ -2864,7 +2864,6 @@ function abrirRelatorio(id){
   currentView="relatorio";
   setWide(true);
   setTitle("📄 Laudo da Vistoria");
-  const humor = humores.find(h=>h.n===auditoria.humor);
   const botoesCompartilhar = auditoria.pdfSalvoEm ? `
     <p class="report-badge no-print" id="pdfCloudStatus">✓ Salvo na nuvem às ${esc(dataHora(auditoria.pdfSalvoEm))}</p>` : "";
   appContent.innerHTML = `
@@ -2894,10 +2893,6 @@ function abrirRelatorio(id){
 <b>${esc(cargoExibicao(auditoria.cargoFuncionario))}</b></div>
           <div><span class="muted">Matrícula</span>
 <b>${esc(auditoria.matricula)}</b></div>
-          ${ehAdministrador() && humor ? `<div>
-            <span class="muted">Como Estou (Bem-estar)</span>
-            <b>${humor.face+" "+humor.n+"/10 ("+humor.texto+")"}</b>
-          </div>` : ""}
         </div>
       </div>
       ${auditoria.paginas.map((pagina,index)=>`
@@ -3066,8 +3061,8 @@ function dimensionarImagensLaudo(){
     const apply = () => {
       if (!img.naturalWidth || !img.naturalHeight) return;
       const ar = img.naturalWidth / img.naturalHeight;
-      const maxH = 300;
-      const maxW = 600;
+      const maxH = 320;
+      const maxW = 620;
       let h = Math.min(maxH, img.naturalHeight);
       let w = Math.round(h * ar);
       if (w > maxW) { w = maxW; h = Math.round(w / ar); }
@@ -3194,7 +3189,6 @@ function coresStatusLaudo(status){
 /* Monta o HTML do laudo direto a partir dos dados (independe da tela aberta). Estilos inline:
    html2canvas não enxerga o CSS do app quando o laudo é renderizado fora da tela. */
 function htmlLaudoParaPDF(auditoria){
-  const humor = humores.find(h=>h.n===auditoria.humor);
   const campo=(rotulo,valor)=>`<div style="flex:1 1 45%;min-width:120px"><div style="font-size:10px;color:#64748b">${rotulo}</div><div style="font-weight:700;font-size:13px">${esc(valor)}</div></div>`;
   const bloco=(estilo,conteudo)=>`<div style="border:1px solid #cbd5e1;padding:10px;margin-bottom:10px;background:#fff;page-break-inside:avoid;break-inside:avoid;${estilo}">${conteudo}</div>`;
   const paginas=(auditoria.paginas||[]).map((pagina,index)=>`
@@ -4088,7 +4082,13 @@ async function renderGerencial(pagina=managerPage){
         const perfil=managerProfiles.find(p=>p.id===conta.owner_id);
         const auditorias=Array.isArray(conta.dados.auditorias)?conta.dados.auditorias:[];
         return `<section style="margin-top:22px"><h3>${esc(perfil?perfil.nome || perfil.matricula || conta.owner_id:conta.owner_id)}</h3><p class="muted">${esc(perfil?perfil.matricula || "" : "")} · Último envio: ${esc(dataHora(conta.updated_at))}</p>
-          ${auditorias.length?auditorias.slice().reverse().map(a=>`<div class="manager-record"><div><b>${esc(a.tipo)}</b><p class="muted">${esc(a.local)} · ${esc(dataHora(a.finalizadoEm))} · ${esc(a.nomeFuncionario)}</p></div><button class="btn secondary" style="margin-top:8px" onclick="abrirLaudoGerencial('${esc(conta.owner_id)}','${esc(a.id)}')">Abrir laudo</button></div>`).join(""):`<p class="muted" style="margin-top:10px">Nenhuma vistoria concluída nesta conta.</p>`}
+          ${auditorias.length?auditorias.slice().reverse().map(a=>{
+          const humorAuditoria = humores.find(h=>h.n === Number(a.humor));
+          const bemEstar = humorAuditoria
+            ? `<p style="margin-top:6px"><span class="badge" style="background:${esc(humorAuditoria.cor)}22;color:${esc(humorAuditoria.cor)};border:1px solid ${esc(humorAuditoria.cor)}44">${humorAuditoria.face} ${esc(String(a.humor))}/10 · ${esc(humorAuditoria.texto)}</span></p>`
+            : (a.humor ? `<p class="muted" style="margin-top:6px">😊 Bem-estar: <b>${esc(String(a.humor))}/10</b></p>` : "");
+          return `<div class="manager-record"><div><b>${esc(a.tipo)}</b><p class="muted">${esc(a.local)} · ${esc(dataHora(a.finalizadoEm))} · ${esc(a.nomeFuncionario)}</p>${bemEstar}</div><button class="btn secondary" style="margin-top:8px" onclick="abrirLaudoGerencial('${esc(conta.owner_id)}','${esc(a.id)}')">Abrir laudo</button></div>`;
+        }).join(""):`<p class="muted" style="margin-top:10px">Nenhuma vistoria concluída nesta conta.</p>`}
         </section>`;
       }).join(""):`<p class="muted">Nenhuma conta sincronizada nesta página.</p>`}
       <div class="actions"><button class="btn secondary" ${managerPage===0?"disabled":""} onclick="renderGerencial(${managerPage-1})">Anterior</button><span class="muted">Página ${managerPage+1} · até 20 contas</span><button class="btn secondary" ${managerRows.length<20?"disabled":""} onclick="renderGerencial(${managerPage+1})">Próxima</button></div>
