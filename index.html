@@ -3,15 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Auditor Pró</title>
-<meta name="description" content="Auditor Pró — vistorias fotográficas, checklists e laudos com data e hora, direto do celular.">
+<title>RossAudit</title>
+<meta name="description" content="RossAudit — vistorias fotográficas, checklists e laudos com data e hora, direto do celular.">
 <!-- ===== CONFIGURAÇÃO DE APP (PWA) — ANDROID E iOS ===== -->
-<meta name="application-name" content="Auditor Pró">
+<meta name="application-name" content="RossAudit">
 <meta name="theme-color" id="metaThemeColor" content="#2563eb">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Auditor Pró">
+<meta name="apple-mobile-web-app-title" content="RossAudit">
 <meta name="format-detection" content="telephone=no">
 <!-- manifest.json e ícones: se existirem na mesma pasta são usados; se não, o app gera tudo sozinho -->
 <link rel="manifest" id="manifestLink" href="manifest.json">
@@ -73,8 +73,8 @@
       const pasta = location.origin + location.pathname.replace(/[^/]*$/,"");
       const manifest = {
         id: pasta,
-        name:"Auditor Pró — Vistorias e Laudos",
-        short_name:"Auditor Pró",
+        name:"RossAudit — Vistorias e Laudos",
+        short_name:"RossAudit",
         description:"Vistorias fotográficas, checklists e laudos com data e hora.",
         lang:"pt-BR",
         start_url: location.origin + location.pathname,
@@ -813,11 +813,11 @@ body.dark .plano-aviso{background:#1e293b;color:#fde68a}
 </style>
 </head>
 <body>
-<section class="auth-shell" id="authScreen" aria-label="Acesso ao Auditor Pró">
+<section class="auth-shell" id="authScreen" aria-label="Acesso ao RossAudit">
   <div class="auth-content">
     <div class="auth-brand">
       <svg viewBox="0 0 32 38" fill="none" aria-hidden="true"><path d="M16 2 29 7v11c0 9-6 14-13 18C9 32 3 27 3 18V7L16 2Z" stroke="currentColor" stroke-width="3"/><path d="m9 18 5 5 10-11" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span>Auditor Pró</span>
+      <span>RossAudit</span>
     </div>
     <h1 id="authTitle">Entre na sua conta</h1>
     <p class="muted" id="authSubtitle">Suas vistorias, no seu acesso. A gerência acompanha toda a equipe.</p>
@@ -899,7 +899,7 @@ body.dark .plano-aviso{background:#1e293b;color:#fde68a}
 </section>
 <div class="app hidden" id="appShell">
 <aside class="sidebar" id="sidebar">
-  <div class="logo">🛡️ Auditor Pró</div>
+  <div class="logo">🛡️ RossAudit</div>
   <button class="menu new" onclick="novaVistoria()">＋ NOVA VISTORIA</button>
   <button class="menu" id="menuVistoriaEmAndamento" onclick="abrirVistoriaEmAndamento()">📝 Vistoria</button>
   <button class="menu active" data-view="painel" onclick="navigate('painel')">🏠 Painel</button>
@@ -921,7 +921,7 @@ body.dark .plano-aviso{background:#1e293b;color:#fde68a}
     <div class="sidebar-footer">
       <div id="sessionInfo" class="session-info"></div>
       <div class="session-info sidebar-meta">
-        <div>Auditor Pró · Versão <span id="versaoRodape"></span></div>
+        <div>RossAudit · Versão <span id="versaoRodape"></span></div>
         <div id="conexaoRodape"></div>
       </div>
       <div class="sidebar-ross">Ross Tecnologia Digital</div>
@@ -1177,7 +1177,7 @@ function renderPlanos(){
   const excedeu=Number.isFinite(p.usuarios) && ativos>p.usuarios;
   appContent.innerHTML=`<div class="content">
     <div class="plano-hero">
-      <h2>Auditor Pró — Planos e limites</h2>
+      <h2>RossAudit — Planos e limites</h2>
       <p class="muted">Laudos ilimitados em todos os planos. Sem contar vistoria. Sem surpresa no fim do mês.</p>
     </div>
     <div class="card">
@@ -1773,7 +1773,7 @@ function cabecalhoLaudoHTML(){
   const nomeEmpresa=authState.empresa && authState.empresa.nome ? authState.empresa.nome : "";
   const logo=temLogoEmpresa() ? db.empresaLogo.dados : "";
   const codigo=authState.empresa && authState.empresa.codigo ? "Código "+authState.empresa.codigo : "Documento de auditoria";
-  const subtitulo=nomeEmpresa ? "Laudo de Vistoria · Auditor Pró" : "Auditor Pró · Documento de auditoria";
+  const subtitulo=nomeEmpresa ? "Laudo de Vistoria · RossAudit" : "RossAudit · Documento de auditoria";
   return `<div class="report-head">
     <div class="brand">
       ${logo ? `<img src="${logo}" alt="Logo da empresa">` : ""}
@@ -1787,7 +1787,7 @@ function cabecalhoLaudoPDF(){
   const nomeEmpresa=authState.empresa && authState.empresa.nome ? authState.empresa.nome : "";
   const logo=temLogoEmpresa() ? db.empresaLogo.dados : "";
   const codigo=authState.empresa && authState.empresa.codigo ? "Código "+authState.empresa.codigo : "Documento de auditoria";
-  const subtitulo=nomeEmpresa ? "Laudo de Vistoria · Auditor Pró" : "Auditor Pró · Documento de auditoria";
+  const subtitulo=nomeEmpresa ? "Laudo de Vistoria · RossAudit" : "RossAudit · Documento de auditoria";
   const imagem=logo ? `<img src="${logo}" alt="" style="display:block;height:18mm;max-width:45mm;object-fit:contain;border:1px solid #cbd5e1;padding:1.5mm;background:#fff">` : "";
   return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:2px solid #2563eb;padding-bottom:6px;margin-bottom:10px">
     <div style="display:flex;align-items:center;gap:10px;min-width:0">
@@ -2748,7 +2748,7 @@ function processarFoto(file){
       const agora = new Date();
       const textoData = dataHora(agora);
       const diaHora = agora.toLocaleDateString("pt-BR") + " " + agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-      const carimbo = "Auditor Pró · " + diaHora;
+      const carimbo = "RossAudit · " + diaHora;
       const faixa = Math.max(48,Math.round(altura*.09));
       let fonte = Math.max(18,Math.round(largura*.036));
       ctx.fillStyle="rgba(0,0,0,.75)";
@@ -3141,7 +3141,7 @@ async function compartilharPDFLaudo(id){
     if(!relatorioExterno) window.enviarPDFParaSupabase(auditoria,arquivo);
     if(navigator.share && navigator.canShare && navigator.canShare({files:[arquivo]})){
       try{
-        await navigator.share({files:[arquivo],title:"Laudo de Vistoria - "+auditoria.tipo,text:"Laudo Auditor Pró - "+auditoria.local});
+        await navigator.share({files:[arquivo],title:"Laudo de Vistoria - "+auditoria.tipo,text:"Laudo RossAudit - "+auditoria.local});
       }catch(error){
         if(error.name !== "AbortError") baixarArquivo(nome, arquivo);
       }
@@ -3195,7 +3195,7 @@ async function salvarPDFLaudo(id,forcarGeracao=false){
     let compartilhado=false;
     if(navigator.share && navigator.canShare && navigator.canShare({files:[arquivo]})){
       try{
-        await navigator.share({files:[arquivo],title:"Laudo de Vistoria - "+auditoria.tipo,text:"Laudo Auditor Pró - "+auditoria.local});
+        await navigator.share({files:[arquivo],title:"Laudo de Vistoria - "+auditoria.tipo,text:"Laudo RossAudit - "+auditoria.local});
         compartilhado=true;
       }catch(error){
         compartilhado=error.name==="AbortError";
@@ -3278,7 +3278,7 @@ function cabecalhoCorrecaoPDF(){
   const nomeEmpresa=authState.empresa && authState.empresa.nome ? authState.empresa.nome : "";
   const logo=temLogoEmpresa() ? db.empresaLogo.dados : "";
   const imagem=logo ? `<img src="${logo}" alt="" style="display:block;height:18mm;max-width:45mm;object-fit:contain;border:1px solid #cbd5e1;padding:1.5mm;background:#fff">` : "";
-  const subtitulo=nomeEmpresa ? "Documento de Ação Corretiva · Auditor Pró" : "Auditor Pró · Registro de correção de não conformidade";
+  const subtitulo=nomeEmpresa ? "Documento de Ação Corretiva · RossAudit" : "RossAudit · Registro de correção de não conformidade";
   return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:2px solid #2563eb;padding-bottom:6px;margin-bottom:10px">
     <div style="display:flex;align-items:center;gap:10px;min-width:0">
       ${imagem}
@@ -3841,7 +3841,7 @@ function cabecalhoCorrecaoTela(){
   const nomeEmpresa=authState.empresa && authState.empresa.nome ? authState.empresa.nome : "";
   const logo=temLogoEmpresa() ? db.empresaLogo.dados : "";
   const codigo=authState.empresa && authState.empresa.codigo ? "Código "+authState.empresa.codigo : "Registro de correção";
-  const subtitulo=nomeEmpresa ? "Documento de Ação Corretiva · Auditor Pró" : "Auditor Pró · Registro de correção de não conformidade";
+  const subtitulo=nomeEmpresa ? "Documento de Ação Corretiva · RossAudit" : "RossAudit · Registro de correção de não conformidade";
   return `<div class="report-head">
     <div class="brand">
       ${logo ? `<img src="${logo}" alt="Logo da empresa">` : ""}
@@ -4743,7 +4743,7 @@ function htmlBalancoParaPDF(analise,auditorias,filtroTexto){
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:2px solid #2563eb;padding-bottom:6px;margin-bottom:10px">
       <div style="display:flex;align-items:center;gap:10px;min-width:0">
         ${imagem}
-        <div><div style="font-size:18px;font-weight:800">${esc(nomeEmpresa || "Balanço Geral de Vistorias")}</div><div style="font-size:10px;color:#64748b">Balanço Geral e Gráficos · Auditor Pró</div></div>
+        <div><div style="font-size:18px;font-weight:800">${esc(nomeEmpresa || "Balanço Geral de Vistorias")}</div><div style="font-size:10px;color:#64748b">Balanço Geral e Gráficos · RossAudit</div></div>
       </div>
       <div style="font-size:10px;color:#64748b;text-align:right">Gerado em ${esc(dataHora(new Date()))}</div>
     </div>
@@ -4823,7 +4823,7 @@ async function salvarBalancoPDF(){
     const arquivo=new File([pdf],nome,{type:"application/pdf"});
     let compartilhado=false;
     if(navigator.share && navigator.canShare && navigator.canShare({files:[arquivo]})){
-      try{ await navigator.share({files:[arquivo],title:"Balanço Geral de Vistorias - Auditor Pró"}); compartilhado=true; }
+      try{ await navigator.share({files:[arquivo],title:"Balanço Geral de Vistorias - RossAudit"}); compartilhado=true; }
       catch(error){ if(error.name==="AbortError") compartilhado=true; }
     }
     if(!compartilhado) baixarArquivo(nome,arquivo);
@@ -5462,7 +5462,7 @@ function descreverPlataforma(){
   return /Edg\//.test(ua) ? "Computador · Edge" : /Chrome\//.test(ua) ? "Computador · Chrome" : "Navegador";
 }
 function mostrarVersao(){
-  const texto=`Auditor Pró v${APP_VERSAO} (${APP_DATA_VERSAO}) · ${descreverPlataforma()}`;
+  const texto=`RossAudit v${APP_VERSAO} (${APP_DATA_VERSAO}) · ${descreverPlataforma()}`;
   const rodape=document.getElementById("versaoRodape");
   const login=document.getElementById("versaoLogin");
   if(rodape) rodape.textContent=`${APP_VERSAO} (${APP_DATA_VERSAO})`;
