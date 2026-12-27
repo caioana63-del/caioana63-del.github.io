@@ -1938,6 +1938,7 @@ function navigate(view){
   if(view==="graficos" && !recursoDoPlano("graficos")) return renderPlanoBloqueado("graficos");
   iniciarNotificacoes();
   relatorioExterno=null;
+  relatorioVoltarPara="";
   currentView = view;
   document.querySelectorAll(".menu[data-view]").forEach(button=>{
     button.classList.toggle("active",button.dataset.view===view);
@@ -3954,27 +3955,162 @@ function excluirLocal(index){
   saveDB();
   renderLocais();
 }
+/* =========================================================
+   RELATÓRIOS: tela própria, sem mandar para outra aba.
+   Reaproveita as fontes, o filtro de período/escopo e a
+   análise dos Gráficos; a lista de laudos fica nesta tela.
+   ========================================================= */
+let relatoriosBusca = "";
+let relatoriosFiltradas = [];
+let relatorioVoltarPara = "";
+function atualizarFiltroRelatorios(campo,valor){
+  graficosFiltro[campo]=valor;
+  if(campo==="escopo"){
+    graficosFiltro.colaborador="";
+    if(valor==="equipe" && ehGestor() && !graficosCache.carregado) carregarDadosGraficos();
+  }
+  renderRelatorios();
+}
+function buscarLaudosRelatorios(valor){
+  relatoriosBusca=valor;
+  const lista=document.getElementById("relatoriosLista");
+  if(lista) lista.innerHTML=htmlListaLaudosRelatorios();
+}
+function salvarBalancoRelatorios(){
+  /* O balanço sai com o mesmo recorte desta tela (período e visão),
+     sem herdar local/tipo/colaborador escolhidos na aba Gráficos. */
+  graficosFiltro.local="";
+  graficosFiltro.tipo="";
+  graficosFiltro.colaborador="";
+  salvarBalancoPDF();
+}
+function abrirLaudoDeRelatorio(ownerId,audId){
+  if(!authState.ready) return;
+  if(ownerId===authState.user.id){
+    relatorioExterno=null;
+    abrirRelatorio(audId);
+    relatorioVoltarPara="relatorios";
+    return;
+  }
+  if(!ehGestor()) return;
+  const conta=graficosCache.contas.find(c=>c.owner_id===ownerId);
+  const auditoria=conta && conta.dados.auditorias.find(a=>a.id===audId);
+  if(!auditoria) return;
+  relatorioExterno={ownerId,origem:"relatorios",auditoria:clonar(auditoria)};
+  abrirRelatorio(audId);
+  relatorioVoltarPara="relatorios";
+}
+function htmlListaLaudosRelatorios(){
+  if(!relatoriosFiltradas.length){
+    return `<p class="muted">Nenhum laudo neste período ainda. Conclua uma vistoria ou amplie o período no filtro acima para ver os laudos aqui.</p>`;
+  }
+  const busca=normalizarTexto(relatoriosBusca);
+  const lista=relatoriosFiltradas.filter(a=>{
+    if(!busca) return true;
+    const texto=[a.tipo,a.local,a.nomeFuncionario,a._ownerNome,a.checklistNome,a.maquinario && a.maquinario.nome,dataBr(a.finalizadoEm || a.iniciadoEm)].join(" ");
+    return normalizarTexto(texto).includes(busca);
+  });
+  if(!lista.length){
+    return `<p class="muted">Nenhum laudo encontrado para “${esc(relatoriosBusca)}” neste período. Confira o termo ou limpe a busca.</p>`;
+  }
+  return lista.slice(0,50).map(a=>{
+    const resumo=a._resumo || {conformes:0,naoConformes:0};
+    const avaliados=resumo.conformes+resumo.naoConformes;
+    const score=avaliados>0 ? Math.round((resumo.conformes/avaliados)*100) : null;
+    return `<div class="list-row">
+      <div style="min-width:0">
+        <b>${esc(a.tipo || "Vistoria")}</b>${score!==null?` <span class="badge ${classeScoreLaudo(score)}">${score}/100</span>`:""}
+        <p class="muted" style="margin:3px 0 0">📅 ${esc(dataBr(a.finalizadoEm || a.iniciadoEm))} · 📍 ${esc(a.local || "Sem local")} · 👤 ${esc(a.nomeFuncionario || a._ownerNome || "—")}</p>
+        <p class="muted" style="margin:3px 0 0">✅ ${resumo.conformes} conforme(s) · ❌ ${resumo.naoConformes} não conforme(s)${a.totalFotos?` · 📷 ${a.totalFotos} foto(s)`:""}</p>
+      </div>
+      <button class="btn secondary" type="button" onclick="abrirLaudoDeRelatorio('${esc(a._ownerId)}','${esc(a.id)}')">Ver Laudo</button>
+    </div>`;
+  }).join("") + (lista.length>50?`<p class="muted" style="margin-top:8px">Exibindo os 50 laudos mais recentes. Use a busca ou o filtro de período para encontrar os demais.</p>`:"");
+}
 function renderRelatorios(){
+  if(!authState.ready) return;
   setWide(true);
   setTitle("📈 Relatórios");
+  const gerente=ehGestor();
+  const temGraficos=recursoDoPlano("graficos");
+  if(gerente && graficosFiltro.escopo==="equipe" && !graficosCache.carregado && !graficosCache.erro) carregarDadosGraficos();
+  const fontes=coletarFontesGraficos();
+  const filtradas=fontes.auditorias
+    .filter(a=>passaPeriodoGrafico(a.finalizadoEm || a.iniciadoEm,graficosFiltro.periodo))
+    .sort((a,b)=>new Date(b.finalizadoEm || b.iniciadoEm || 0)-new Date(a.finalizadoEm || a.iniciadoEm || 0));
+  const idsAud=new Set(filtradas.map(a=>a.id));
+  const acoesFiltradas=fontes.acoes.filter(ac=>{
+    if(ac.auditoriaId) return idsAud.has(ac.auditoriaId);
+    if(!passaPeriodoGrafico(ac.criadoEm,graficosFiltro.periodo)) return false;
+    if(gerente && graficosFiltro.escopo==="equipe" && graficosFiltro.colaborador && ac._ownerId!==graficosFiltro.colaborador) return false;
+    return true;
+  });
+  const analise=analisarVistorias(filtradas,acoesFiltradas);
+  relatoriosFiltradas=filtradas;
+  const classeTaxa=analise.taxaConformidade===null?"":(analise.taxaConformidade>=85?"ok":(analise.taxaConformidade>=65?"warn":"danger"));
+  const acoesPendentes=analise.acoesAbertas+analise.acoesAndamento;
+  const periodos={tudo:"Todo o período","7":"Últimos 7 dias","30":"Últimos 30 dias","90":"Últimos 90 dias",mes:"Este mês"};
   appContent.innerHTML = `
     <div class="content">
       <div class="card">
-        <h3>📄 Laudos Individuais (PDF)</h3>
-        <p class="muted">
-          Acesse qualquer vistoria concluída para visualizar o laudo completo com fotos, carimbo de data/hora e responsável, pronto para salvar em PDF ou enviar por WhatsApp e E-mail.
-        </p>
-        <div class="actions">
-          <button class="btn" onclick="navigate('auditorias')">Ver Meus Laudos</button>
-          ${ehGestor()?`<button class="btn secondary" onclick="navigate('gerencial')">👥 Ver Laudos da Equipe</button>`:""}
+        <div class="manager-toolbar" style="margin-bottom:12px">
+          <div>
+            <h3 style="margin-bottom:2px">Relatórios e laudos do período</h3>
+            <p class="muted">${esc(gerente ? (graficosFiltro.escopo==="equipe"?"Toda a equipe":"Minhas vistorias") : "Minhas vistorias")} · ${esc(periodos[graficosFiltro.periodo] || "Todo o período")}${graficosCache.carregando && gerente && graficosFiltro.escopo==="equipe" ? " · Atualizando dados da equipe..." : ""}</p>
+          </div>
+          <div class="actions" style="margin-top:0">
+            ${gerente?`<button class="btn secondary" type="button" onclick="carregarDadosGraficos(true)" ${graficosCache.carregando?"disabled":""}>🔄 Atualizar</button>`:""}
+            ${temGraficos?`<button class="btn green" type="button" onclick="salvarBalancoRelatorios()">📄 Salvar Balanço em PDF</button>`:""}
+          </div>
+        </div>
+        ${graficosCache.erro && gerente && graficosFiltro.escopo==="equipe" ? `<p class="muted" style="margin-bottom:10px;color:var(--warning)">Mostrando os dados salvos neste aparelho. Conecte-se à internet e clique em Atualizar para incluir toda a equipe.</p>` : ""}
+        <div class="charts-filters">
+          ${gerente?`<div><label for="relEscopo">Visão</label><select id="relEscopo" onchange="atualizarFiltroRelatorios('escopo',this.value)">
+            <option value="equipe" ${graficosFiltro.escopo==="equipe"?"selected":""}>Toda a equipe</option>
+            <option value="minhas" ${graficosFiltro.escopo==="minhas"?"selected":""}>Apenas minhas vistorias</option>
+          </select></div>`:""}
+          <div><label for="relPeriodo">Período</label><select id="relPeriodo" onchange="atualizarFiltroRelatorios('periodo',this.value)">
+            <option value="tudo" ${graficosFiltro.periodo==="tudo"?"selected":""}>Todo o período</option>
+            <option value="7" ${graficosFiltro.periodo==="7"?"selected":""}>Últimos 7 dias</option>
+            <option value="30" ${graficosFiltro.periodo==="30"?"selected":""}>Últimos 30 dias</option>
+            <option value="90" ${graficosFiltro.periodo==="90"?"selected":""}>Últimos 90 dias</option>
+            <option value="mes" ${graficosFiltro.periodo==="mes"?"selected":""}>Este mês</option>
+          </select></div>
+          <div><label for="relBusca">Buscar laudo</label><input id="relBusca" type="search" placeholder="Local, tipo, responsável..." value="${esc(relatoriosBusca)}" oninput="buscarLaudosRelatorios(this.value)"></div>
         </div>
       </div>
+      ${temGraficos ? `
+      <div class="chart-kpi-grid">
+        <div class="chart-kpi">
+          <div class="muted">Vistorias concluídas</div>
+          <div class="valor">${analise.totalVistorias}</div>
+          <div class="sub">📷 ${analise.totalFotos} foto(s) · ${analise.totalBlocos} registro(s)</div>
+        </div>
+        <div class="chart-kpi ${classeTaxa}">
+          <div class="muted">Taxa de conformidade</div>
+          <div class="valor">${analise.taxaConformidade!==null?analise.taxaConformidade+"%":"—"}</div>
+          <div class="sub">${analise.avaliados} item(ns) avaliado(s)</div>
+        </div>
+        <div class="chart-kpi danger">
+          <div class="muted">Não conformidades</div>
+          <div class="valor" style="color:var(--danger)">${analise.naoConformes}</div>
+          <div class="sub">${analise.avaliados?Math.round((analise.naoConformes/analise.avaliados)*100)+"% dos avaliados":"Nenhuma ocorrência"}</div>
+        </div>
+        <div class="chart-kpi warn">
+          <div class="muted">Ações corretivas abertas</div>
+          <div class="valor">${acoesPendentes}</div>
+          <div class="sub">${analise.acoesAbertas} aberta(s) · ${analise.acoesAndamento} em andamento · ${analise.acoesConcluidas} concluída(s)</div>
+        </div>
+      </div>` : `
       <div class="card">
-        <h3>📊 Balanço Geral e Gráficos (PDF)</h3>
-        <p class="muted">
-          Veja o balanço inteligente de conformidades, não conformidades, setores críticos e evolução das vistorias — com opção de salvar o relatório consolidado em PDF.
-        </p>
-        <button class="btn green full" onclick="navigate('graficos')">Abrir Gráficos e Balanço Geral</button>
+        <h3>📊 Balanço Geral e Gráficos</h3>
+        <p class="muted">Os indicadores do período e o balanço em PDF estão incluídos nos planos <b>Equipe</b> e <b>Empresa</b>. Sua empresa está no plano <b>${esc(dadosPlano().nome)}</b>. Seus laudos continuam acessíveis abaixo.</p>
+        ${gerente?`<div class="actions"><button class="btn" type="button" onclick="navigate('planos')">Ver planos e limites</button></div>`:""}
+      </div>`}
+      <div class="card">
+        <h3>📄 Laudos do período (${filtradas.length})</h3>
+        <p class="muted">Abra um laudo para ver o documento completo com fotos, carimbo de data/hora e responsável, e compartilhar ou baixar o PDF.</p>
+        <div id="relatoriosLista">${htmlListaLaudosRelatorios()}</div>
       </div>
     </div>
   `;
@@ -4143,6 +4279,7 @@ function obterAuditoriaRelatorio(id){
   return db.auditorias.find(a=>a.id===id);
 }
 function voltarDoRelatorio(){
+  if(relatorioVoltarPara){ const destino=relatorioVoltarPara; relatorioVoltarPara=""; return navigate(destino); }
   if(relatorioExterno && relatorioExterno.origem==="graficos") return navigate("graficos");
   navigate(relatorioExterno?"gerencial":"auditorias");
 }
@@ -4173,6 +4310,7 @@ async function carregarDadosGraficos(forcar=false){
     if(epoch===authState.epoch){
       graficosCache.carregando=false;
       if(currentView==="graficos") renderGraficosConteudo();
+      else if(currentView==="relatorios") renderRelatorios();
     }
   }
 }
