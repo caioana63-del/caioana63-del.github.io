@@ -960,8 +960,8 @@ body.dark .plano-aviso{background:#1e293b;color:#fde68a}
    ========================================================= */
 /* Versão do app: aumente este número a cada index.html publicado no GitHub.
    O APK não precisa ser gerado de novo; ele passa a mostrar a versão nova sozinho. */
-const APP_VERSAO = "1.8.0";
-const APP_DATA_VERSAO = "2026-12-14";
+const APP_VERSAO = "1.8.1";
+const APP_DATA_VERSAO = "2026-12-28";
 const SUPABASE_URL = "https://tsafmxsvzlfdrkdcdafw.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_QcmpUukIcqDEHuydw3SPpg_BXktOYjq";
 const CLOUD_TABLE = "auditor_pro_workspaces";
@@ -1068,6 +1068,136 @@ function saveDB(silencioso = false){
     return false;
   }
 }
+/* =========================================================
+   RASCUNHO DA VISTORIA EM ANDAMENTO (retomada após desligar/fechar)
+   Guardado só neste aparelho, separado por conta. Não vai para a nuvem:
+   a vistoria só entra nos dados sincronizados quando é finalizada.
+   ========================================================= */
+let avisoRetomadaMostrado = false;
+let rascunhoTimer = null;
+let avisoRascunhoCheioMostrado = false;
+function chaveRascunhoVistoria(){
+  return activeStorageKey ? activeStorageKey+"_rascunho_vistoria" : "";
+}
+function salvarRascunhoVistoria(imediato){
+  if(!dadosAuditoria || !activeStorageKey) return false;
+  const gravar=()=>{
+    rascunhoTimer=null;
+    if(!dadosAuditoria || !activeStorageKey) return false;
+    const pacote={
+      versao:1,
+      salvoEm:new Date().toISOString(),
+      paginaAtual:paginaAtual,
+      dadosAuditoria:dadosAuditoria,
+      assinaturaVistoria:assinaturaVistoria,
+      assinaturaExtra:assinaturaExtra,
+      assinaturaExtraMarcada:assinaturaExtraMarcada,
+      humorSelecionado:humorSelecionado
+    };
+    try{
+      localStorage.setItem(chaveRascunhoVistoria(),JSON.stringify(pacote));
+      return true;
+    }catch(e){
+      /* Sem espaço (geralmente muitas fotos): salva itens/textos/status sem
+         as fotos, para não perder a vistoria inteira, e avisa uma vez. */
+      try{
+        const semFotos=JSON.parse(JSON.stringify(pacote));
+        semFotos.fotosNaoSalvas=true;
+        (semFotos.dadosAuditoria.paginas||[]).forEach(pg=>(pg.blocos||[]).forEach(b=>{ b.foto=""; }));
+        if(semFotos.assinaturaVistoria) semFotos.assinaturaVistoria.dataUrl="";
+        if(semFotos.assinaturaExtra) semFotos.assinaturaExtra.dataUrl="";
+        localStorage.setItem(chaveRascunhoVistoria(),JSON.stringify(semFotos));
+        if(!avisoRascunhoCheioMostrado){
+          avisoRascunhoCheioMostrado=true;
+          alert("O armazenamento deste aparelho está cheio: a vistoria em andamento foi salva sem as fotos. Finalize a vistoria ou exclua testes antigos em Configurações para liberar espaço.");
+        }
+      }catch(e2){}
+      return false;
+    }
+  };
+  if(imediato){ clearTimeout(rascunhoTimer); return gravar(); }
+  clearTimeout(rascunhoTimer);
+  rascunhoTimer=setTimeout(gravar,250);
+  return true;
+}
+function limparRascunhoVistoria(){
+  clearTimeout(rascunhoTimer); rascunhoTimer=null;
+  const chave=chaveRascunhoVistoria();
+  if(chave){ try{ localStorage.removeItem(chave); }catch(e){} }
+}
+function lerRascunhoVistoria(){
+  const chave=chaveRascunhoVistoria();
+  if(!chave) return null;
+  try{
+    const pacote=JSON.parse(localStorage.getItem(chave));
+    const dados=pacote && pacote.dadosAuditoria;
+    if(!dados || !Array.isArray(dados.paginas) || !dados.paginas.length) return null;
+    if(dados.proprietarioId && authState.user && dados.proprietarioId!==authState.user.id) return null;
+    if(db.auditorias.some(a=>a.id===dados.id)) { limparRascunhoVistoria(); return null; }
+    dados.paginas.forEach(pg=>{
+      pg.titulo=String(pg.titulo||"Página");
+      pg.blocos=(Array.isArray(pg.blocos)&&pg.blocos.length?pg.blocos:[novoBloco()]).map(b=>({
+        ...b,
+        id:String(b.id||uid("reg")),
+        item:String(b.item||""),
+        desc:String(b.desc||""),
+        status:String(b.status||""),
+        foto:fotoSegura(b.foto),
+        timestamp:String(b.timestamp||"")
+      }));
+    });
+    return pacote;
+  }catch(e){ return null; }
+}
+function restaurarRascunhoVistoria(){
+  if(dadosAuditoria) return false;
+  const pacote=lerRascunhoVistoria();
+  if(!pacote) return false;
+  dadosAuditoria=pacote.dadosAuditoria;
+  paginaAtual=Math.max(0,Math.min(dadosAuditoria.paginas.length-1,Number(pacote.paginaAtual)||0));
+  if(pacote.assinaturaVistoria) assinaturaVistoria={quem:"vistoriador",clienteNome:"",dataUrl:"",...pacote.assinaturaVistoria};
+  if(pacote.assinaturaExtra) assinaturaExtra={nome:"",dataUrl:"",...pacote.assinaturaExtra};
+  assinaturaExtraMarcada=!!pacote.assinaturaExtraMarcada;
+  humorSelecionado=Number(pacote.humorSelecionado)||dadosAuditoria.humor||0;
+  return true;
+}
+function fecharAvisoRetomada(){
+  const atual=document.getElementById("avisoRetomadaVistoria");
+  if(atual) atual.remove();
+}
+function verificarRetomadaVistoria(){
+  if(!authState.ready || avisoRetomadaMostrado) return;
+  if(!restaurarRascunhoVistoria()) return;
+  avisoRetomadaMostrado=true;
+  if(typeof laudoSeInserido!=="undefined" && laudoSeInserido) return;
+  fecharAvisoRetomada();
+  const registros=dadosAuditoria.paginas.reduce((t,pg)=>t+pg.blocos.length,0);
+  const fotos=dadosAuditoria.paginas.reduce((t,pg)=>t+pg.blocos.filter(b=>b.foto).length,0);
+  const fundo=document.createElement("div");
+  fundo.className="photo-sheet-backdrop";
+  fundo.id="avisoRetomadaVistoria";
+  fundo.innerHTML=`
+    <div class="photo-sheet" role="dialog" aria-modal="true" aria-label="Vistoria em andamento">
+      <h4 style="font-size:18px;color:var(--text);text-align:left;margin-bottom:6px">Você tem uma vistoria em andamento</h4>
+      <p class="muted" style="margin:0 0 6px">Quer voltar de onde parou?</p>
+      <p style="margin:0 0 14px;font-size:14px;line-height:1.5"><b>${esc(dadosAuditoria.tipo||"Vistoria")}</b> · ${esc(dadosAuditoria.local||"")}<br>
+      <span class="muted">Iniciada em ${esc(dataHora(dadosAuditoria.iniciadoEm))} · ${registros} registro(s) · ${fotos} foto(s) salva(s) neste aparelho</span></p>
+      <button type="button" data-acao="voltar" style="background:var(--primary);color:#fff;justify-content:center">▶ Voltar de onde parei</button>
+      <button type="button" class="cancel" data-acao="depois">Agora não</button>
+    </div>`;
+  fundo.addEventListener("click",e=>{
+    const botao=e.target.closest("button");
+    if(!botao) return;
+    fecharAvisoRetomada();
+    if(botao.dataset.acao==="voltar") abrirVistoriaEmAndamento();
+  });
+  document.body.appendChild(fundo);
+}
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="hidden") salvarRascunhoVistoria(true);
+});
+window.addEventListener("pagehide",()=>salvarRascunhoVistoria(true));
+window.addEventListener("beforeunload",()=>salvarRascunhoVistoria(true));
 /* Papéis:
    - gerente: acesso total (inclusive Equipe e Permissões e apagar registros).
    - coordenador: faz tudo que o gerente faz, EXCETO apagar laudos e cadastrar/autorizar funcionários.
@@ -1377,6 +1507,8 @@ function bloquearConta(){
   syncPromise=null;
   db=clonar(defaultDB);
   dadosAuditoria=null;
+  avisoRetomadaMostrado=false;
+  fecharAvisoRetomada();
   fotoDestino=null;
 
   syncMeta={revision:0,exists:false,pending:false,conflict:false};
@@ -1612,6 +1744,7 @@ ${rotuloAcesso()} · ${ehGestor()?"acesso à equipe":"vistorias próprias"}${aut
     applySettings();
     navigate("painel");
     laudoSeInserido = laudoDaUrl();
+    setTimeout(()=>verificarRetomadaVistoria(),350);
     if (laudoSeInserido) setTimeout(() => {
       if (pdfQrId && laudoSeInserido === pdfQrId) abrirPdfDaUrl(laudoSeInserido);
       else abrirLaudoDoQr(laudoSeInserido);
@@ -1706,6 +1839,7 @@ async function sairConta(){
   const podeLimpar=!syncMeta.pending;
   const {error}=await authState.client.auth.signOut({scope:"local"});
   if(error){alert("Não foi possível encerrar a sessão. Tente novamente.");return;}
+  limparRascunhoVistoria();
   if(chave && podeLimpar){localStorage.removeItem(chave);localStorage.removeItem(chave+"_sync");}
   authState.recovery=false;
   bloquearConta();
@@ -2043,6 +2177,7 @@ function novaVistoria(){
   if(!String(authState.profile.matricula||"").trim()){alert("Peça ao gerente para preencher sua matrícula em Equipe e Permissões antes da primeira vistoria.");return;}
   humorSelecionado = 0;
   dadosAuditoria = null;
+  limparRascunhoVistoria();
   currentView = "vistoria";
   document.querySelectorAll(".menu[data-view]").forEach(b=>b.classList.remove("active"));
   setWide(false);
@@ -2245,6 +2380,7 @@ function iniciarAuditoria(){
     }]
   };
   paginaAtual = 0;
+  salvarRascunhoVistoria(true);
   mostrarExecucao();
 }
 function mostrarExecucao(){
@@ -2402,6 +2538,7 @@ function setupCanvasAssinatura(canvasId, target){
     tctx.fillRect(0, 0, tmp.width, tmp.height);
     tctx.drawImage(canvas, 0, 0, tmp.width, tmp.height);
     target.dataUrl = tmp.toDataURL("image/jpeg", 0.72);
+    salvarRascunhoVistoria(true);
   }
   canvas.addEventListener("pointerup", stop);
   canvas.addEventListener("pointercancel", stop);
@@ -2432,9 +2569,11 @@ function alternarAssinaturaExtra(marcada){
     atualizarAssinaturaExtraQuem(input ? input.value : "");
     requestAnimationFrame(() => setupCanvasAssinatura("assinaturaCanvasExtra", assinaturaExtra));
   }
+  salvarRascunhoVistoria(true);
 }
 function atualizarAssinaturaExtraQuem(valor){
   assinaturaExtra.nome = valor;
+  salvarRascunhoVistoria();
 }
 function limparAssinatura(){
   const canvas = document.getElementById("assinaturaCanvas");
@@ -2444,6 +2583,7 @@ function limparAssinatura(){
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
   assinaturaVistoria.dataUrl = "";
+  salvarRascunhoVistoria(true);
 }
 function limparAssinaturaExtra(){
   const canvas = document.getElementById("assinaturaCanvasExtra");
@@ -2453,6 +2593,7 @@ function limparAssinaturaExtra(){
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
   assinaturaExtra.dataUrl = "";
+  salvarRascunhoVistoria(true);
 }
 function montarAssinatura(nomeVistoriador){
   const hoje = new Date().toISOString();
@@ -2497,6 +2638,7 @@ function carregarPadraoPagina(){
     bloco.historicoOrigemItemNome = blocoOrigem.item;
     return bloco;
   });
+  salvarRascunhoVistoria(true);
   renderExecucao();
 }
 function obterDescricoesAnteriores(bloco){
@@ -2561,6 +2703,7 @@ function usarDescricaoHistorico(blocoId,descricao){
   if(!bloco) return;
   bloco.desc = descricao;
   bloco.descricaoReutilizada = true;
+  salvarRascunhoVistoria();
   const textarea = document.getElementById("desc_"+blocoId);
   if(textarea) textarea.value = descricao;
 }
@@ -2625,15 +2768,17 @@ function blocoAtual(id){
 }
 function atualizarBloco(id,campo,valor){
   const bloco = blocoAtual(id);
-  if(bloco) bloco[campo] = valor;
+  if(bloco){ bloco[campo] = valor; salvarRascunhoVistoria(); }
 }
 function mudarPagina(index){
   if(!dadosAuditoria.paginas[index]) return;
   paginaAtual = index;
+  salvarRascunhoVistoria(true);
   renderExecucao();
 }
 function renomearPagina(valor){
   dadosAuditoria.paginas[paginaAtual].titulo = valor;
+  salvarRascunhoVistoria();
 }
 function novaPagina(){
   dadosAuditoria.paginas.push({
@@ -2642,6 +2787,7 @@ function novaPagina(){
     blocos:[novoBloco()]
   });
   paginaAtual = dadosAuditoria.paginas.length-1;
+  salvarRascunhoVistoria(true);
   renderExecucao();
 }
 function excluirPagina(){
@@ -2652,10 +2798,12 @@ function excluirPagina(){
   if(!confirm("Excluir esta página?")) return;
   dadosAuditoria.paginas.splice(paginaAtual,1);
   paginaAtual = Math.max(0,paginaAtual-1);
+  salvarRascunhoVistoria(true);
   renderExecucao();
 }
 function adicionarBloco(){
   dadosAuditoria.paginas[paginaAtual].blocos.push(novoBloco());
+  salvarRascunhoVistoria(true);
   renderExecucao();
 }
 function removerBloco(id){
@@ -2665,11 +2813,13 @@ function removerBloco(id){
     return;
   }
   pagina.blocos = pagina.blocos.filter(b=>b.id!==id);
+  salvarRascunhoVistoria(true);
   renderExecucao();
 }
 function cancelarVistoria(){
   if(confirm("Cancelar e descartar esta vistoria?")){
     dadosAuditoria = null;
+    limparRascunhoVistoria();
     assinaturaVistoria = { quem:"vistoriador", clienteNome:"", dataUrl:"" };
     assinaturaExtra = { nome:"", dataUrl:"" };
     assinaturaExtraMarcada = false;
@@ -2760,6 +2910,7 @@ function processarFoto(file){
       ctx.fillText(carimbo,12,altura-faixa/2,largura-24);
       bloco.foto = canvas.toDataURL("image/jpeg",.75);
       bloco.timestamp = textoData;
+      salvarRascunhoVistoria(true);
       renderExecucao();
     };
     image.src = event.target.result;
@@ -2834,6 +2985,7 @@ function finalizarAuditoria(){
   db.auditorias.push(concluida);
   const salvo = saveDB(true);
   dadosAuditoria = null;
+  limparRascunhoVistoria();
   assinaturaVistoria = { quem: "vistoriador", clienteNome: "", dataUrl: "" };
   assinaturaExtra = { nome: "", dataUrl: "" };
   assinaturaExtraMarcada = false;
