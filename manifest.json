@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Auditor Pró — Vistorias e Laudos",
-  "short_name": "Auditor Pró",
+  "name": "RossAudit — Vistorias e Laudos",
+  "short_name": "RossAudit",
   "description": "Vistorias fotográficas, checklists e laudos com data e hora.",
   "lang": "pt-BR",
   "start_url": "./",
